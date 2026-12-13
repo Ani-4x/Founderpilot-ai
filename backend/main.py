@@ -49,7 +49,8 @@ def get_project(pid: int):
     with Session() as db:
         p = _p(db, pid)
         return {**_summary(p), "problem_statement": p.problem_statement, "industry": p.industry,
-                "geography": p.geography, "budget": p.budget, "currency": p.currency}
+                "geography": p.geography, "budget": p.budget, "currency": p.currency,
+                "timeline": p.timeline, "team_size": p.team_size}
 
 @app.post("/api/projects/{pid}/start", status_code=202)
 def start(pid: int):

@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import type { Idea, Research, ValidationView } from "@/types";
 import { Badge, Button, Card, ErrorBox, H, List, SectionNav, SectionTitle, SourceLink, Spinner } from "./ui";
 import CriteriaChart from "./CriteriaChart";
-import { CompetitorMatrix, EvidenceCards, Sources } from "./ResearchDashboard";
+import { CompetitorMatrix, EvidenceCards, Sources } from "./ResearchEvidence";
 
 export interface Decision { idea_id: number; reasoning: string; constraints: string; modified_description: string }
 const tabs = ["Overview", "Competitors", "Evaluation", "Risks", "Sources"] as const;
@@ -46,6 +46,9 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
   if (!original) return err ? <><ErrorBox message={err} /><Button variant="secondary" onClick={() => { setErr(null); setAttempt(attempt + 1); }}>Retry loading validation</Button></> : <Spinner label="Loading validation" />;
   const hasWeight = Object.values(weights).some(weight => weight > 0);
   const dirty = Object.keys(weights).some(key => weights[key] !== (custom ?? original).weights[key]);
+  const notes = new Set(original.assessments.map(a => a.note).filter(Boolean));
+  const sharedNote = original.assessments.length > 1 && notes.size === 1 ? [...notes][0] : null;
+  const rankOf = (id: number) => original.ranking.findIndex(r => r.idea_id === id);
   return <div className="space-y-5">
     <SectionNav items={tabs} active={tab} select={select} label="Validation sections" />
     <div className="stage-enter space-y-4" key={tab}>
@@ -58,14 +61,23 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
           {custom && <Card><SectionTitle icon={SlidersHorizontal} title="Your adjusted ranking">Calculated by the backend using the last applied custom weights.</SectionTitle>
             <ol className="space-y-4">{custom.ranking.map(r => <li key={r.idea_id}><p className="font-medium">{r.title}</p><ScoreCard label={r.title} score={r.weighted_score} /></li>)}</ol></Card>}
         </div>
-        <div className="opportunity-ledger"><h3 className="mb-3 text-lg font-semibold">Opportunity overview</h3>{original.assessments.map(a => {
-          const idea = ideas.find(i => i.id === a.idea_id);
-          return <article key={a.idea_id}><SectionTitle title={a.title}>{idea?.description}</SectionTitle>
-            {idea?.target_audience && <p className="mb-3 text-sm text-slate-500">Audience · {idea.target_audience}</p>}
-            {!!idea?.pros.length && <><H>Potential advantages</H><List items={idea.pros} tone="green" /></>}
-            {a.note && <p className="mt-3 text-sm text-slate-600">{a.note}</p>}
-          </article>;
-        })}</div></>}
+        <section className="grid gap-3">
+          <div><h2 className="panel-title">Opportunity overview</h2>
+            {sharedNote && <p className="panel-note">{sharedNote}</p>}</div>
+          <div className="opportunity-cards">{original.ranking.map((row, rank) => {
+            const a = original.assessments.find(x => x.idea_id === row.idea_id);
+            const idea = ideas.find(i => i.id === row.idea_id);
+            return <article key={row.idea_id} className="panel opportunity-card">
+              <span className="rank-pill" data-top={rank === 0}>#{rank + 1} · {row.weighted_score} / 5</span>
+              <h3>{row.title}</h3>
+              {idea?.description && <p>{idea.description}</p>}
+              {idea?.target_audience && <p className="text-xs text-slate-500"><b className="font-semibold text-slate-700">Audience</b> · {idea.target_audience}</p>}
+              {!!idea?.pros.length && <div><H>Potential advantages</H><List items={idea.pros} tone="green" /></div>}
+              {a?.note && !sharedNote && <p className="text-xs text-slate-500">{a.note}</p>}
+              <p className="text-xs text-slate-500">{row.evidence_backed_criteria} of {row.total_criteria} criteria evidence-backed</p>
+            </article>;
+          })}</div>
+        </section></>}
       {tab === "Competitors" && <Card><SectionTitle title="Competitor comparison">Compare verified pricing and inspect the evidence behind each row.</SectionTitle><CompetitorMatrix items={research} /></Card>}
       {tab === "Evaluation" && <>
         <Card><SectionTitle icon={SlidersHorizontal} title="Evaluation weights">Apply your priorities to calculate a separate ranking.</SectionTitle><ErrorBox message={err} />
@@ -79,7 +91,7 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Criteria scores by solution"><table className="w-full min-w-[470px] text-left text-sm">
             <thead><tr><th scope="col" className="p-3">Criterion</th>{original.assessments.map(a => <th scope="col" className="p-3" key={a.idea_id}>{a.title}</th>)}</tr></thead>
             <tbody>{Object.entries(original.criteria_labels).map(([key, label]) => <tr key={key} className="border-t border-slate-200 align-top"><th scope="row" className="p-3 font-medium">{label}</th>
-              {original.assessments.map(a => { const criterion = a.criteria[key]; return <td className="p-3" key={a.idea_id}>{criterion ? <details><summary><ScoreCard score={criterion.score} label={`${a.title}, ${label}`} /></summary>
+              {original.assessments.map(a => { const criterion = a.criteria[key]; return <td className="p-3" key={a.idea_id}>{criterion ? <details className="score-detail"><summary><ScoreCard score={criterion.score} label={`${a.title}, ${label}`} /></summary>
                 <div className="mt-2 space-y-2"><Badge tone={criterion.evidence_backed ? "green" : "amber"}>{criterion.evidence_backed ? "Evidence-backed" : "AI assessment"}</Badge><p>{criterion.explanation}</p>
                   {criterion.source_urls.map(url => <div key={url}><SourceLink url={url} /></div>)}</div></details> : "Unavailable"}</td>; })}
             </tr>)}</tbody>
@@ -95,13 +107,19 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
         </details></Card>)}
       {tab === "Sources" && <><Card><SectionTitle title="Evidence and hypotheses" /><EvidenceCards items={research} /></Card><Card><SectionTitle title="Source references" /><Sources items={research} /></Card></>}
     </div>
-    {canDecide && <Card className="border-indigo-200">
-      <SectionTitle icon={Flag} title="Checkpoint 2 · Choose your MVP direction">Choose the solution you want to develop and record your reasoning.</SectionTitle>
-      <fieldset disabled={busy}><legend className="sr-only">Select one researched solution</legend><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{original.assessments.map(a => <label key={a.idea_id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm ${pick === a.idea_id ? "border-indigo-500 bg-indigo-50" : "border-slate-200"}`}><input className="shrink-0" type="radio" name="mvp" checked={pick === a.idea_id} onChange={() => setPick(a.idea_id)} />{a.title}</label>)}</div>
+    {canDecide && <Card className="decision-card scroll-mt-6" id="mvp-decision">
+      <SectionTitle icon={Flag} title="Checkpoint 2 · Choose your MVP direction">Pick the one solution you want to build. The planner will turn it into a blueprint using your reasoning and constraints.</SectionTitle>
+      <fieldset disabled={busy}><legend className="sr-only">Select one researched solution</legend><div className="decision-options">{[...original.assessments].sort((x, y) => rankOf(x.idea_id) - rankOf(y.idea_id)).map(a => {
+        const row = original.ranking.find(r => r.idea_id === a.idea_id);
+        return <label key={a.idea_id} className="decision-option"><input type="radio" name="mvp" checked={pick === a.idea_id} onChange={() => setPick(a.idea_id)} />
+          <strong>{a.title}</strong>
+          {row && <small>Ranked #{rankOf(a.idea_id) + 1} · {row.weighted_score} / 5 · {row.evidence_backed_criteria}/{row.total_criteria} evidence-backed</small>}
+        </label>;
+      })}</div>
       <div className="mt-4 grid gap-3 md:grid-cols-2"><label className="text-sm md:col-span-2">Your reasoning (required)<textarea className="field" rows={2} maxLength={4000} value={reason} onChange={e => setReason(e.target.value)} /></label>
         <label className="text-sm">Business constraints (optional)<textarea className="field" rows={2} maxLength={4000} value={constraints} onChange={e => setConstraints(e.target.value)} /></label>
         <label className="text-sm">Modify the idea (optional)<textarea className="field" rows={2} maxLength={4000} value={description} onChange={e => setDescription(e.target.value)} /></label></div></fieldset>
-      <div className="mt-4 flex justify-end"><Button loading={busy} disabled={pick === null || reason.trim().length < 3} onClick={() => pick !== null && onDecide({ idea_id: pick, reasoning: reason.trim(), constraints, modified_description: description })}>Approve MVP Planning</Button></div>
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-3">{pick === null ? <span className="text-xs text-slate-500">Select a solution to continue.</span> : reason.trim().length < 3 ? <span className="text-xs text-slate-500">Add a short reason for your choice.</span> : null}<Button size="lg" loading={busy} disabled={pick === null || reason.trim().length < 3} onClick={() => pick !== null && onDecide({ idea_id: pick, reasoning: reason.trim(), constraints, modified_description: description })}>Approve MVP Planning</Button></div>
     </Card>}
   </div>;
 }

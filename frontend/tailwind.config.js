@@ -12,13 +12,13 @@ module.exports = {
         red: tokens("red", [50,200,700,800,900]),
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        display: ["Inter", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],
+        display: ["var(--font-serif)", "Georgia", "serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgb(0 0 0 / .09)",
-        lift: "0 12px 36px rgb(0 0 0 / .15)",
-        glow: "0 8px 24px -6px rgb(111 85 249 / .48)",
+        card: "var(--shadow)",
+        lift: "0 12px 32px rgb(15 20 40 / .14)",
+        glow: "0 8px 22px -6px rgb(43 76 214 / .45)",
       },
     },
   },
