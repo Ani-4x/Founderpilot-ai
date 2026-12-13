@@ -1,4 +1,4 @@
-import type { Project, Idea, Research, ValidationView, BlueprintData, BudgetAssumptions, Check } from "@/types";
+import type { Project, Idea, Research, ValidationView, BlueprintData, BudgetAssumptions, Check, ChatView } from "@/types";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -40,6 +40,11 @@ export const api = {
   create: (b: unknown) => post<Project>("/api/projects", b),
   start: (id: number) => post<Project>(`/api/projects/${id}/start`),
   ideas: (id: number) => req<Idea[]>(`/api/projects/${id}/ideas`),
+  refreshIdeas: (id: number, guidance: string) => post<Idea[]>(`/api/projects/${id}/ideas/refresh`, { guidance }),
+  classifyIdeas: (id: number) => post<Idea[]>(`/api/projects/${id}/ideas/classify`),
+  chat: (id: number, ideaId: number) => req<ChatView>(`/api/projects/${id}/ideas/${ideaId}/chat`),
+  ask: (id: number, ideaId: number, question: string) => post<ChatView>(`/api/projects/${id}/ideas/${ideaId}/chat`, { question }),
+  clearChat: (id: number, ideaId: number) => req<ChatView>(`/api/projects/${id}/ideas/${ideaId}/chat`, { method: "DELETE" }),
   approveIdeas: (id: number, selected_ids: number[], notes: string) => post<Project>(`/api/projects/${id}/approve-ideas`, { selected_ids, notes }),
   retryResearch: (id: number) => post<Project>(`/api/projects/${id}/retry-research`),
   research: (id: number) => req<Research[]>(`/api/projects/${id}/research`),

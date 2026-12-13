@@ -1,11 +1,12 @@
-import logging, time
+import logging, threading, time
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from backend.config import get_settings
 from datetime import datetime
-from backend.models.db import make_session_factory, Project, Idea, Decision, Research, SourceRow, StageOutput
-from backend.schemas.ideas import ProjectIn, IdeaApproval
+from backend.models.db import make_session_factory, now, Project, Idea, IdeaMessage, Decision, Research, SourceRow, StageOutput
+from backend.schemas.ideas import ProjectIn, IdeaApproval, IdeaRefresh, ChatQuestion
+from backend.agents import ideation, advisor
 from backend.graph.workflow import build_graph, thread_config
 from backend import llm
 from backend.llm import LLMError
@@ -25,6 +26,19 @@ def _p(db, pid):
     if not p:
         raise HTTPException(404, {"error": "project_not_found"})
     return p
+
+# Projects whose ideas are being regenerated; approval waits until the new set is saved.
+_refreshing: set[int] = set()
+_refresh_lock = threading.Lock()
+
+BRIEF_FIELDS = ("problem_statement", "industry", "geography", "budget", "currency", "timeline", "team_size",
+                "technical_expertise", "extra_context")
+
+def _brief(p): return {k: getattr(p, k) for k in BRIEF_FIELDS}
+
+def _idea_out(i): return {"id": i.id, "title": i.title, "description": i.description, "target_audience": i.target_audience,
+                          "pros": i.pros, "cons": i.cons, "complexity": i.complexity, "assumptions": i.assumptions,
+                          "selected": i.selected, "batch": i.batch or 1, "value_type": i.value_type, "value_profile": i.value_profile}
 
 def _summary(p): return {"id": p.id, "name": p.name, "workflow_status": p.workflow_status,
                          "updated_at": p.updated_at.isoformat()}
@@ -59,8 +73,7 @@ def start(pid: int):
         if p.workflow_status != "created":
             raise HTTPException(409, {"error": "already_started", "status": p.workflow_status})
         p.workflow_status = "running_ideation"; db.commit()
-        brief = {k: getattr(p, k) for k in ("problem_statement", "industry", "geography", "budget",
-                 "currency", "timeline", "team_size", "technical_expertise", "extra_context")}
+        brief = _brief(p)
         try:
             graph.invoke({"project_id": pid, "brief": brief}, thread_config(pid))
             ideas = graph.get_state(thread_config(pid)).values["ideas"]
@@ -84,9 +97,105 @@ def status(pid: int):
 def ideas(pid: int):
     with Session() as db:
         _p(db, pid)
-        return [{"id": i.id, "title": i.title, "description": i.description, "target_audience": i.target_audience,
-                 "pros": i.pros, "cons": i.cons, "complexity": i.complexity, "assumptions": i.assumptions,
-                 "selected": i.selected} for i in db.query(Idea).filter_by(project_id=pid)]
+        return [_idea_out(i) for i in db.query(Idea).filter_by(project_id=pid).order_by(Idea.id)]
+
+@app.post("/api/projects/{pid}/ideas/refresh")
+def refresh_ideas(pid: int, body: IdeaRefresh):
+    """Generate a new, different set of ideas from the same brief. Earlier sets and the shortlist are kept."""
+    with Session() as db:
+        p = _p(db, pid)
+        if p.workflow_status != "awaiting_idea_selection":
+            raise HTTPException(409, {"error": "not_awaiting_selection", "status": p.workflow_status})
+        with _refresh_lock:
+            if pid in _refreshing:
+                raise HTTPException(409, {"error": "refresh_in_progress"})
+            _refreshing.add(pid)
+        try:
+            existing = db.query(Idea).filter_by(project_id=pid).all()
+            out = ideation.generate_ideas(_brief(p), avoid=[_idea_out(i) for i in existing], guidance=body.guidance)
+            batch = max((i.batch or 1 for i in existing), default=0) + 1
+            for i in out.ideas:
+                db.add(Idea(project_id=pid, batch=batch, **i.model_dump()))
+            p.updated_at = now(); db.commit()
+            return [_idea_out(i) for i in db.query(Idea).filter_by(project_id=pid).order_by(Idea.id)]
+        except LLMError as e:
+            log.exception("idea refresh failed")
+            raise HTTPException(502, {"error": "llm_failed", "detail": str(e)})
+        finally:
+            with _refresh_lock:
+                _refreshing.discard(pid)
+
+@app.post("/api/projects/{pid}/ideas/classify")
+def classify_ideas(pid: int):
+    """Classify ideas generated before value classification existed. No AI call when every idea is classified."""
+    with Session() as db:
+        p = _p(db, pid)
+        todo = db.query(Idea).filter_by(project_id=pid, value_type=None).order_by(Idea.id).all()
+        if todo:
+            try:
+                result = ideation.classify_ideas([_idea_out(i) for i in todo], _brief(p))
+            except LLMError as e:
+                log.exception("classification failed")
+                raise HTTPException(502, {"error": "llm_failed", "detail": str(e)})
+            for n, i in enumerate(todo):
+                if n in result:
+                    i.value_type, i.value_profile = result[n]["value_type"], result[n]["value_profile"]
+            db.commit()
+        return [_idea_out(i) for i in db.query(Idea).filter_by(project_id=pid).order_by(Idea.id)]
+
+def _idea(db, pid, iid):
+    i = db.get(Idea, iid)
+    if not i or i.project_id != pid:
+        raise HTTPException(404, {"error": "idea_not_found"})
+    return i
+
+def _idea_research(db, pid, iid):
+    row = db.query(Research).filter_by(project_id=pid, idea_id=iid).order_by(Research.id.desc()).first()
+    return row.findings_json if row else None
+
+def _idea_assessment(db, pid, iid):
+    row = db.query(StageOutput).filter_by(project_id=pid, stage="validation").first()
+    return (row.data.get("assessments", {}) if row else {}).get(str(iid))
+
+def _message_out(m): return {"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at.isoformat(), **(m.extra or {})}
+
+def _chat_view(db, pid, i):
+    msgs = db.query(IdeaMessage).filter_by(project_id=pid, idea_id=i.id).order_by(IdeaMessage.id).all()
+    last = next((m for m in reversed(msgs) if m.role == "assistant"), None)
+    suggestions = (last.extra or {}).get("follow_ups") if last else None
+    return {"messages": [_message_out(m) for m in msgs],
+            "suggestions": suggestions or advisor.starter_questions(_idea_out(i), _idea_research(db, pid, i.id) is not None)}
+
+@app.get("/api/projects/{pid}/ideas/{iid}/chat")
+def get_chat(pid: int, iid: int):
+    with Session() as db:
+        _p(db, pid)
+        return _chat_view(db, pid, _idea(db, pid, iid))
+
+@app.post("/api/projects/{pid}/ideas/{iid}/chat")
+def ask_about_idea(pid: int, iid: int, body: ChatQuestion):
+    with Session() as db:
+        p = _p(db, pid); i = _idea(db, pid, iid)
+        history = [{"role": m.role, "content": m.content}
+                   for m in db.query(IdeaMessage).filter_by(project_id=pid, idea_id=iid).order_by(IdeaMessage.id)]
+        try:
+            reply = advisor.answer(body.question.strip(), _idea_out(i), _brief(p), history,
+                                   _idea_research(db, pid, iid), _idea_assessment(db, pid, iid))
+        except LLMError as e:
+            log.exception("advisor failed")
+            raise HTTPException(502, {"error": "llm_failed", "detail": str(e)})
+        db.add(IdeaMessage(project_id=pid, idea_id=iid, role="user", content=body.question.strip()))
+        db.add(IdeaMessage(project_id=pid, idea_id=iid, role="assistant", content=reply.pop("answer"), extra=reply))
+        db.commit()
+        return _chat_view(db, pid, i)
+
+@app.delete("/api/projects/{pid}/ideas/{iid}/chat")
+def clear_chat(pid: int, iid: int):
+    with Session() as db:
+        _p(db, pid); i = _idea(db, pid, iid)
+        db.query(IdeaMessage).filter_by(project_id=pid, idea_id=iid).delete()
+        db.commit()
+        return _chat_view(db, pid, i)
 
 def _save_stage(db, pid, stage, data):
     row = db.query(StageOutput).filter_by(project_id=pid, stage=stage).first()
@@ -120,6 +229,8 @@ def approve_ideas(pid: int, body: IdeaApproval):
         p = _p(db, pid)
         if p.workflow_status != "awaiting_idea_selection":  # idempotency: double submit -> 409
             raise HTTPException(409, {"error": "not_awaiting_selection", "status": p.workflow_status})
+        if pid in _refreshing:
+            raise HTTPException(409, {"error": "refresh_in_progress"})
         chosen = db.query(Idea).filter(Idea.project_id == pid, Idea.id.in_(body.selected_ids)).all()
         if len(chosen) != len(set(body.selected_ids)):
             raise HTTPException(422, {"error": "unknown_idea_id"})

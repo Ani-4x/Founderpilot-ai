@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, Loader2, type LucideIcon } from "lucide-react";
 import type { Idea } from "@/types";
+import { ValueTag } from "./ValueType";
 
 /** Decorative flowing lines for the dark report header. */
 export function Waves() {
@@ -31,16 +32,18 @@ export function Panel({ icon: Icon, title, note, action, children, className = "
 }
 
 /** Left-column list of ideas: click a card to focus it; the checkbox selects it (when selection is allowed). */
-export function IdeaList({ title, note, ideas, focus, onFocus, isSelected, onToggle, canToggle, initial = 4 }:
+export function IdeaList({ title, note, ideas, focus, onFocus, isSelected, onToggle, canToggle, initial = 4, toolbar, before, classifying = false }:
   { title: string; note: string; ideas: Idea[]; focus: number | null; onFocus: (id: number) => void; isSelected: (idea: Idea) => boolean;
-    onToggle?: (id: number) => void; canToggle?: (idea: Idea) => boolean; initial?: number }) {
+    onToggle?: (id: number) => void; canToggle?: (idea: Idea) => boolean; initial?: number; toolbar?: ReactNode; before?: ReactNode; classifying?: boolean }) {
   const [all, setAll] = useState(false);
   const focused = ideas.findIndex(i => i.id === focus);
   const shown = all || focused >= initial ? ideas : ideas.slice(0, initial);
   return <section className="panel">
     <h2 className="panel-title">{title}</h2>
     <p className="panel-note">{note}</p>
+    {toolbar}
     <div className="idea-list">
+      {before}
       {shown.map(idea => {
         const on = isSelected(idea);
         return <div key={idea.id} role="button" tabIndex={0} className="idea-item" data-selected={on} data-focus={idea.id === focus}
@@ -52,7 +55,10 @@ export function IdeaList({ title, note, ideas, focus, onFocus, isSelected, onTog
           <div className="min-w-0">
             <strong>{idea.title}</strong>
             <p>{idea.description}</p>
-            {idea.complexity && <span className="level" data-level={idea.complexity.toLowerCase()}>{idea.complexity}</span>}
+            <div className="idea-tags">
+              <ValueTag type={idea.value_type} pending={classifying} />
+              {idea.complexity && <span className="level" data-level={idea.complexity.toLowerCase()}>{idea.complexity}</span>}
+            </div>
           </div>
         </div>;
       })}

@@ -57,6 +57,9 @@ function ProjectWorkspace({ id }: { id: number }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [notes, setNotes] = useState("");
   const [focus, setFocus] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [classifying, setClassifying] = useState(false);
+  const classifyTried = useRef(false);
   const request = useRef(0);
   const pending = useRef(false);
   const stageContent = useRef<HTMLDivElement>(null);
@@ -80,6 +83,32 @@ function ProjectWorkspace({ id }: { id: number }) {
   }, [id]);
 
   useEffect(() => { void load(); return () => { request.current++; }; }, [load]);
+
+  // Ideas generated before value classification existed get classified once, in the background.
+  const unclassified = ideas.some(i => !i.value_type);
+  useEffect(() => {
+    if (!unclassified || classifyTried.current) return;
+    classifyTried.current = true;
+    setClassifying(true);
+    api.classifyIdeas(id).then(list => { request.current++; setIdeas(list); })
+      .catch(() => { /* The idea cards simply stay unclassified. */ })
+      .finally(() => setClassifying(false));
+  }, [unclassified, id]);
+
+  async function refreshIdeas(guidance: string): Promise<boolean> {
+    if (refreshing) return false;
+    setRefreshing(true); setError(null);
+    try {
+      const list = await api.refreshIdeas(id, guidance);
+      request.current++;
+      setIdeas(list);
+      const newest = Math.max(...list.map(i => i.batch ?? 1));
+      setFocus(list.find(i => (i.batch ?? 1) === newest)?.id ?? null);
+      setNotice("Fresh ideas generated");
+      return true;
+    } catch (e) { setError((e as Error).message); return false; }
+    finally { setRefreshing(false); }
+  }
   const status = p?.workflow_status;
   useEffect(() => {
     if (!busy && (!status || !running.includes(status))) return;
@@ -212,10 +241,11 @@ function ProjectWorkspace({ id }: { id: number }) {
       {active === "ideas" && (s === "running_ideation" ? <AgentWorking title="Generating solution ideas" ghosts={6}
           note="This usually takes under a minute. The page updates by itself when the ideas are ready."
           steps={["Read your problem, audience and constraints", "Propose 5–10 distinct solution directions", "List pros, cons and assumptions for each", "Pause so you can shortlist up to three"]} /> :
-        ideas.length ? <IdeaStage ideas={ideas} editable={editable} selected={selected} focus={focus} setFocus={setFocus} toggle={toggle} notes={notes} setNotes={setNotes} busy={busy} /> :
+        ideas.length ? <IdeaStage projectId={id} ideas={ideas} editable={editable} selected={selected} focus={focus} setFocus={setFocus} toggle={toggle} notes={notes} setNotes={setNotes} busy={busy}
+          refreshing={refreshing} onRefresh={refreshIdeas} classifying={classifying} /> :
         <Panel title="No ideas yet"><p className="text-sm text-slate-600">Generated ideas will appear here.</p></Panel>)}
 
-      {active === "research" && (afterResearch.includes(s) ? <ResearchReport ideas={ideas} research={research} /> :
+      {active === "research" && (afterResearch.includes(s) ? <ResearchReport projectId={id} ideas={ideas} research={research} /> :
         s === "running_research" ? <AgentWorking title="Researching your shortlist"
           note="On the free Groq tier this can take several minutes per idea. You can leave this page and come back."
           steps={["Search the web for competitors and evidence", "Fetch pages and keep only quotes found verbatim", "Score each idea against six criteria", "Challenge the assumptions behind each idea"]}
@@ -235,7 +265,7 @@ function ProjectWorkspace({ id }: { id: number }) {
         {s === "blueprint_ready" && <BlueprintPanel projectId={id} />}</>}
     </div>
 
-    <ActionBar s={s} active={active} busy={busy} selected={selected.length} onOpenIdeas={() => go("ideas")} onOpenDecision={openDecision}
+    <ActionBar s={s} active={active} busy={busy || refreshing} selected={selected.length} onOpenIdeas={() => go("ideas")} onOpenDecision={openDecision}
       onClear={() => setSelected([])} onApprove={() => run(() => api.approveIdeas(id, selected, notes))}
       onStart={() => run(() => api.start(id))} onRetryResearch={() => run(() => api.retryResearch(id))} onRetryPlanning={() => run(() => api.retryPlanning(id))} />
   </div>;

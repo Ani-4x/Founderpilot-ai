@@ -3,13 +3,15 @@ import { useState } from "react";
 import { AlertTriangle, ArrowRight, BarChart3, Building2, CheckCircle2, Clock, ExternalLink, FileSearch, FileText, FlaskConical, Layers, MessageSquareQuote, ScrollText } from "lucide-react";
 import type { Idea, Research } from "@/types";
 import { IdeaList, Panel, ReportHero, host, safeHref } from "./parts";
+import IdeaChat from "./IdeaChat";
+import { VALUE_TYPES } from "./ValueType";
 
 const STATUS: Record<string, [string, string]> = {
   fetched_verified: ["Verified", "tag-ok"], failed: ["Failed", "tag-bad"],
 };
 
 /** Research results laid out like the design reference, using only data the research agent actually recorded. */
-export default function ResearchReport({ ideas, research }: { ideas: Idea[]; research: Research[] }) {
+export default function ResearchReport({ projectId, ideas, research }: { projectId: number; ideas: Idea[]; research: Research[] }) {
   const [focus, setFocus] = useState<number | null>(research[0]?.idea_id ?? null);
   const [allSources, setAllSources] = useState(false);
   const [allClaims, setAllClaims] = useState(false);
@@ -29,7 +31,7 @@ export default function ResearchReport({ ideas, research }: { ideas: Idea[]; res
     </div>
 
     <div className="ws-col">
-      <ReportHero kicker="Research report" title={r.idea_title} description={idea?.description} badge="Shortlisted" />
+      <ReportHero kicker={`Research report${idea?.value_type ? ` · ${VALUE_TYPES[idea.value_type].label}` : ""}`} title={r.idea_title} description={idea?.description} badge="Shortlisted" />
       <div className="metric-row">
         <div className="metric"><Building2 size={20} strokeWidth={1.6} /><div><b>{r.competitors.length}</b><span>Verified competitors</span></div></div>
         <div className="metric"><BarChart3 size={20} strokeWidth={1.6} /><div><b>{supported}/{r.claims.length}</b><span>Claims supported by a source</span></div></div>
@@ -56,6 +58,8 @@ export default function ResearchReport({ ideas, research }: { ideas: Idea[]; res
           {r.missing_information.length ? <ul className="dot-list">{r.missing_information.map((m, i) => <li key={i}>{m}</li>)}</ul> : <p className="empty-note">No gaps recorded.</p>}
         </Panel>
       </div>
+
+      {idea && <IdeaChat key={idea.id} projectId={projectId} idea={idea} hasResearch />}
 
       <Panel icon={Layers} title={`Sources (${r.sources.length})`}
         action={r.sources.length > 4 && <button type="button" className="inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" onClick={() => setAllSources(!allSources)}>
