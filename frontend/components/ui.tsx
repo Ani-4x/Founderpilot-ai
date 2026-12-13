@@ -17,8 +17,8 @@ export function Button({ variant = "primary", size = "md", loading, className = 
     {loading && <Loader2 className="h-4 w-4 animate-spin" />}{children}</button>;
 }
 
-export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) =>
-  <div className={`rounded-2xl border border-slate-200/80 bg-panel p-6 shadow-card ${className}`}>{children}</div>;
+export const Card = ({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) =>
+  <div id={id} className={`panel panel-roomy ${className}`}>{children}</div>;
 
 type Tone = "slate" | "green" | "amber" | "red" | "indigo";
 const TONES: Record<Tone, { bg: string; dot: string }> = {
@@ -39,42 +39,41 @@ export const ErrorBox = ({ message }: { message: string | null }) => message ?
     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" /><span>{message}</span></div> : null;
 
 export const Spinner = ({ label }: { label: string }) =>
-  <div role="status" className="rounded-xl border border-slate-200 bg-panel p-5 text-sm text-slate-600">
-    <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin text-indigo-500" />{label}</div>
-    <div aria-hidden="true" className="mt-4 h-2 w-3/4 animate-pulse rounded-full bg-slate-200" />
-    <div aria-hidden="true" className="mt-2 h-2 w-1/2 animate-pulse rounded-full bg-slate-100" />
+  <div role="status" className="panel text-sm text-slate-600">
+    <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin text-accent" />{label}</div>
+    <div aria-hidden="true" className="skeleton mt-4 h-2 w-3/4" />
+    <div aria-hidden="true" className="skeleton mt-2 h-2 w-1/2" />
   </div>;
 
 export const List = ({ items, tone = "slate" }: { items: string[]; tone?: Tone }) => items.length ?
   <ul className="space-y-1.5 text-sm text-slate-700">{items.map((x, i) => (
     <li key={i} className="flex gap-2.5"><span className={`mt-[0.5rem] h-1.5 w-1.5 shrink-0 rounded-full ${TONES[tone].dot}`} /><span>{x}</span></li>))}</ul>
-  : <p className="text-sm italic text-slate-400">None listed</p>;
+  : <p className="empty-note">None listed</p>;
 
 export const H = ({ children }: { children: ReactNode }) =>
-  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">{children}</h3>;
+  <h3 className="eyebrow mb-2.5">{children}</h3>;
 
 export const SectionTitle = ({ icon: I, title, children, action }: { icon?: Icon; title: ReactNode; children?: ReactNode; action?: ReactNode }) => (
-  <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-    <div className="flex items-start gap-3">
-      {I && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-50 text-accent ring-1 ring-inset ring-indigo-100"><I className="h-[18px] w-[18px]" /></span>}
-      <div><h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
-        {children && <p className="mt-0.5 text-sm text-slate-500">{children}</p>}</div>
+  <div className="panel-head mb-4 flex-wrap items-start">
+    <div className="min-w-0">
+      <h2 className="panel-title">{I && <I className="h-[19px] w-[19px]" />}{title}</h2>
+      {children && <p className="panel-note">{children}</p>}
     </div>{action}
   </div>);
 
 export const Stat = ({ label, value, hint, accent = false }: { label: string; value: ReactNode; hint?: ReactNode; accent?: boolean }) => (
-  <div className={`rounded-xl border p-4 ${accent ? "border-indigo-200 bg-indigo-50/60" : "border-slate-200 bg-slate-50/60"}`}>
-    <div className="text-xs font-medium text-slate-500">{label}</div>
-    <div className={`mt-1 text-xl font-semibold tracking-tight ${accent ? "text-accent" : "text-slate-900"}`}>{value}</div>
-    {hint && <div className="mt-0.5 text-xs text-slate-500">{hint}</div>}
+  <div className="stat" data-accent={accent}>
+    <div className="stat-label">{label}</div>
+    <div className="stat-value">{value}</div>
+    {hint && <div className="stat-hint">{hint}</div>}
   </div>);
 
 export const PageHeader = ({ eyebrow, title, children, action, level = "h1" }: { eyebrow?: string; title: ReactNode; children?: ReactNode; action?: ReactNode; level?: "h1" | "h2" }) => {
   const Title = level;
   return (
   <div className="flex flex-wrap items-end justify-between gap-4">
-    <div>{eyebrow && <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">{eyebrow}</div>}
-      <Title className="font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{title}</Title>
+    <div>{eyebrow && <div className="eyebrow mb-1.5 text-accent">{eyebrow}</div>}
+      <Title className="font-display text-3xl font-semibold tracking-tight text-slate-900 sm:text-[40px] sm:leading-tight">{title}</Title>
       {children && <p className="mt-2 max-w-2xl text-slate-600">{children}</p>}</div>
     {action}
   </div>);

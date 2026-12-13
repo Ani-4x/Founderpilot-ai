@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Layers, Cpu, Calculator, Map as MapIcon, Users, TrendingUp, Printer, Info } from "lucide-react";
 import BudgetScenario from "./BudgetScenario";
 import { api } from "@/lib/api";
-import type { BlueprintData, BudgetAssumptions } from "@/types";
+import type { Blueprint, BlueprintData, BudgetAssumptions } from "@/types";
+import { cleanList } from "@/lib/format";
 import { Badge, Button, Card, ErrorBox, H, List, SectionTitle, SectionNav, Spinner, Stat } from "./ui";
 
 const FIELDS: [keyof BudgetAssumptions, string][] = [["hours_per_person_per_week", "Hours / person / week"], ["hourly_rate", "Hourly rate"], ["one_time_tools", "One-time tools"],
@@ -15,6 +16,18 @@ const tabs = ["Product overview", "Core features", "Tech stack", "Roadmap", "Bud
 const experimentFields = ["Hypothesis", "Audience", "Effort", "Next steps"] as const;
 type PlanningNotes = { features: string[]; experiments: Record<string, string>; experimentDetails?: Record<string, Partial<Record<typeof experimentFields[number], string>>> };
 const blankNotes: PlanningNotes = { features: [], experiments: {} };
+
+const LIST_FIELDS = ["must_have", "should_have", "future", "excluded", "tech_stack", "components", "integrations", "dependencies", "interview_questions",
+  "customer_segments", "key_assumptions", "monetization", "acquisition_channels", "business_risks"] as const satisfies readonly (keyof Blueprint)[];
+
+/** Tidy model output for display: drop blank entries and split lists that came back as one comma-joined string. */
+function tidy(data: BlueprintData): BlueprintData {
+  const b = { ...data.blueprint };
+  for (const key of LIST_FIELDS) b[key] = cleanList(b[key]);
+  b.roadmap = (b.roadmap ?? []).map(w => ({ ...w, tasks: cleanList(w.tasks), deliverables: cleanList(w.deliverables), dependencies: cleanList(w.dependencies) }));
+  b.experiments = (b.experiments ?? []).filter(e => e.name?.trim() || e.method?.trim());
+  return { ...data, blueprint: b };
+}
 
 function FeatureSelector({ title, items, selected, toggle }: { title: string; items: string[]; selected?: string[]; toggle?: (value: string) => void }) {
   return <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -38,7 +51,7 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
   const storageKey = `founder-blueprint-v1-${projectId}`;
   useEffect(() => {
     let current = true;
-    api.blueprint(projectId).then(data => { if (current) { setD(data); setA(data.budget_assumptions); } }).catch((e: Error) => { if (current) setErr(e.message); });
+    api.blueprint(projectId).then(data => { if (current) { setD(tidy(data)); setA(data.budget_assumptions); } }).catch((e: Error) => { if (current) setErr(e.message); });
     return () => { current = false; };
   }, [projectId, attempt]);
   useEffect(() => {
@@ -59,12 +72,12 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
   async function save() {
     if (!a) return;
     setSaving(true); setErr(null); setBudgetSaved(false);
-    try { setD(await api.setBudget(projectId, a)); setBudgetSaved(true); } catch (e) { setErr((e as Error).message); } finally { setSaving(false); }
+    try { setD(tidy(await api.setBudget(projectId, a))); setBudgetSaved(true); } catch (e) { setErr((e as Error).message); } finally { setSaving(false); }
   }
   return (<div className="blueprint-studio">
     <aside className="studio-index no-print">
       <H>Build plan</H><SectionNav items={tabs} active={tab} select={select} label="Blueprint sections" />
-      <Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" />Print / save as PDF</Button>
+      <Button variant="secondary" size="sm" onClick={() => window.print()}><Printer className="h-4 w-4" />Save as PDF</Button>
     </aside>
     <div className="studio-content min-w-0">
     <div className="print-section stage-enter" hidden={tab !== "Product overview"}>
@@ -79,9 +92,11 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
         {b.customer_segments.map((s) => <span key={s} className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-accent">{s}</span>)}</div>}
     </div>
 
-    <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">{[
-      ["Core features", b.must_have.length], ["Roadmap", b.roadmap.length], ["Budget", money(bud.total)], ["Experiments", b.experiments.length],
-    ].map(([label, value]) => <button className="studio-summary no-print" key={label} type="button" onClick={() => select(label as typeof tabs[number])}><span>{label}</span><strong>{value}</strong></button>)}</div>
+    <div className="studio-summaries no-print">{([
+      ["Core features", `${b.must_have.length}`, "must-have features"], ["Roadmap", `${b.roadmap.length} week${b.roadmap.length === 1 ? "" : "s"}`, "to a first release"],
+      ["Budget", money(bud.total), bud.within_budget ? "within your budget" : "over your budget"], ["Experiments", `${b.experiments.length}`, "customer tests planned"],
+    ] as const).map(([label, value, hint]) => <button className="studio-summary" key={label} type="button" onClick={() => select(label)}>
+      <span>{label}</span><strong>{value}</strong><em>{hint} →</em></button>)}</div>
     </div>
     <div className="print-section stage-enter" hidden={tab !== "Core features"}><Card><SectionTitle icon={Layers} title="Feature priorities">Choose optional features for your local scope checklist. The server budget uses roadmap length, team size, and the assumptions you enter.</SectionTitle>
       <div className="feature-board">

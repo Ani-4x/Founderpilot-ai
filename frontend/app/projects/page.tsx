@@ -1,41 +1,93 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, FolderOpen, Plus, Rocket } from "lucide-react";
+import { ArrowRight, CheckCircle2, FolderOpen, Hand, Loader2, Plus, Layers } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Project } from "@/types";
-import { Badge, Button, ErrorBox, PageHeader, Spinner } from "@/components/ui";
+import { Badge, Button, ErrorBox, PageHeader, SectionNav } from "@/components/ui";
 import { stageInfo, stepIndex, STEPS } from "@/lib/stages";
+import { projectTitle, relativeTime } from "@/lib/format";
+
+const RUNNING = ["running_ideation", "running_research", "planning"];
+const FAILED = ["research_failed", "planning_failed"];
+const WAITING = ["created", "awaiting_idea_selection", "awaiting_mvp_direction", ...FAILED];
+const NEXT: Record<string, string> = {
+  created: "Generate ideas", running_ideation: "View progress", awaiting_idea_selection: "Pick ideas", running_research: "View progress",
+  research_failed: "Retry research", awaiting_mvp_direction: "Choose MVP", planning: "View progress", planning_failed: "Retry planning", blueprint_ready: "Open blueprint",
+};
+const FILTERS = ["All", "Needs you", "Running", "Complete"] as const;
+type Filter = typeof FILTERS[number];
+const matches = (p: Project, f: Filter) => f === "All" || (f === "Needs you" ? WAITING.includes(p.workflow_status)
+  : f === "Running" ? RUNNING.includes(p.workflow_status) : p.workflow_status === "blueprint_ready");
 
 export default function Projects() {
   const [list, setList] = useState<Project[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<Filter>("All");
   useEffect(() => { api.projects().then(setList).catch((e: Error) => setErr(e.message)); }, [attempt]);
-  return (<div className="space-y-8">
+  // Keep running projects' status fresh without a manual reload.
+  const anyRunning = !!list?.some(p => RUNNING.includes(p.workflow_status));
+  useEffect(() => {
+    if (!anyRunning) return;
+    const timer = setInterval(() => api.projects().then(setList).catch(() => undefined), 5000);
+    return () => clearInterval(timer);
+  }, [anyRunning]);
+
+  const count = (f: Filter) => list?.filter(p => matches(p, f)).length ?? 0;
+  const shown = list?.filter(p => matches(p, filter)) ?? [];
+  const stats: { label: string; value: number; tone: string; icon: typeof Layers }[] = [
+    { label: "Projects", value: list?.length ?? 0, tone: "slate", icon: Layers },
+    { label: "Waiting on you", value: count("Needs you"), tone: "amber", icon: Hand },
+    { label: "Agents running", value: count("Running"), tone: "indigo", icon: Loader2 },
+    { label: "Blueprints ready", value: count("Complete"), tone: "green", icon: CheckCircle2 },
+  ];
+
+  return <div className="projects-page">
     <PageHeader eyebrow="Workspace" title="Projects" action={list && list.length > 0 ?
-      <Link href="/new" className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 hover:shadow-glow"><Plus className="h-4 w-4" />New project</Link> : undefined}>
+      <Link href="/new" className="cta cta-small"><Plus size={16} />New project</Link> : undefined}>
       Every idea you have explored, and where each one stands.</PageHeader>
-    <ErrorBox message={err} />{err && <Button variant="secondary" onClick={() => { setErr(null); setAttempt(attempt + 1); }}>Retry loading projects</Button>}{!list && !err && <Spinner label="Loading projects" />}
-    {list?.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-panel px-6 py-16 text-center">
-      <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-indigo-50 text-accent"><FolderOpen className="h-6 w-6" /></span>
-      <h2 className="mt-4 font-semibold text-slate-900">No projects yet</h2>
-      <p className="mt-1 text-sm text-slate-500">Describe an idea and FounderPilot will explore it with you.</p>
-      <Link href="/new" className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500"><Plus className="h-4 w-4" />Create one</Link>
+
+    <ErrorBox message={err} />
+    {err && <div><Button variant="secondary" onClick={() => { setErr(null); setAttempt(attempt + 1); }}>Retry loading projects</Button></div>}
+
+    {!list && !err && <div className="project-list" role="status" aria-label="Loading projects">{[0, 1, 2].map(i =>
+      <div key={i} className="project-card"><div className="grid gap-3"><div className="skeleton h-3 w-2/3" /><div className="skeleton h-2 w-1/3" /></div></div>)}</div>}
+
+    {list?.length === 0 && <div className="empty-state">
+      <span className="stage-icon h-12 w-12"><FolderOpen size={24} /></span>
+      <h2>No projects yet</h2>
+      <p>Describe a problem worth solving. FounderPilot will propose solutions, research the market, and help you plan an MVP, pausing for your decisions along the way.</p>
+      <Link href="/new" className="cta mt-3"><Plus size={16} />Start your first project</Link>
     </div>}
-    <div className="grid grid-cols-1 gap-3">{list?.map((p) => {
-      const s = stageInfo(p.workflow_status), pct = Math.round((Math.min(stepIndex(p.workflow_status), STEPS.length) / STEPS.length) * 100);
-      return (<Link key={p.id} href={`/projects/${p.id}`} className="group grid gap-3 rounded-2xl sm:flex sm:items-center border border-slate-200/80 bg-panel p-5 shadow-card transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lift">
-        <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-accent ring-1 ring-inset ring-indigo-100 sm:grid"><Rocket className="h-5 w-5" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold text-slate-900">{p.name}</div>
-          <div className="mt-2 flex items-center gap-3">
-            <div className="h-1.5 w-20 shrink-0 overflow-hidden sm:w-32 rounded-full bg-slate-100"><div className={`h-full rounded-full ${s.done ? "bg-emerald-500" : "bg-indigo-500"}`} style={{ width: `${pct}%` }} /></div>
-            <span className="text-xs text-slate-500">Updated {new Date(p.updated_at).toLocaleString()}</span>
-          </div>
+
+    {!!list?.length && <>
+      <div className="project-stats">{stats.map(({ label, value, tone, icon: Icon }) =>
+        <div key={label} className="project-stat" data-tone={tone}><span><Icon size={18} /></span><span><b>{value}</b><span>{label}</span></span></div>)}</div>
+
+      <div className="grid gap-3">
+        <div className="project-filters"><SectionNav items={FILTERS} active={filter} select={setFilter} label="Filter projects" />
+          <span className="text-sm text-slate-600">{shown.length} of {list.length} shown</span></div>
+        <div className="project-list">
+          {shown.map(p => {
+            const s = stageInfo(p.workflow_status), done = Math.min(stepIndex(p.workflow_status), STEPS.length);
+            const attention = FAILED.includes(p.workflow_status) ? "failed" : WAITING.includes(p.workflow_status) && p.workflow_status !== "created";
+            return <Link key={p.id} href={`/projects/${p.id}`} className="project-card" data-attention={attention}>
+              <div className="min-w-0">
+                <h2>{projectTitle(p)}</h2>
+                <div className="project-meta">
+                  <Badge tone={s.tone} dot>{s.label}</Badge>
+                  <span className="mini-steps" data-done={!!s.done} role="img" aria-label={`Step ${Math.min(done + 1, STEPS.length)} of ${STEPS.length}`}>
+                    {STEPS.map((step, i) => <i key={step} data-on={i < done} />)}</span>
+                  <span>Updated {relativeTime(p.updated_at)}</span>
+                </div>
+              </div>
+              <span className="project-next">{NEXT[p.workflow_status] ?? "Open"}<ArrowRight size={16} /></span>
+            </Link>;
+          })}
+          {!shown.length && <p className="empty-note">No projects match this filter.</p>}
         </div>
-        <Badge tone={s.tone} dot>{s.label}</Badge>
-        <span className="hidden items-center gap-0.5 text-sm font-medium text-accent sm:inline-flex">{s.done ? "View" : "Continue"}<ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
-      </Link>); })}</div>
-  </div>);
+      </div>
+    </>}
+  </div>;
 }

@@ -1,4 +1,4 @@
-export interface Project { id: number; name: string; workflow_status: string; updated_at: string; problem_statement?: string; industry?: string; geography?: string; budget?: number; currency?: string }
+export interface Project { id: number; name: string; workflow_status: string; updated_at: string; problem_statement?: string; industry?: string; geography?: string; budget?: number; currency?: string; timeline?: string; team_size?: number }
 export interface Idea { id: number; title: string; description: string; target_audience: string; pros: string[]; cons: string[]; complexity: string; assumptions: string[]; selected: boolean }
 export interface Competitor { name: string; website: string | null; pricing: string | null; features: string[]; strengths: string[]; weaknesses: string[]; evidence_quote: string; source_url: string }
 export interface Claim { claim: string; quote: string; source_url: string; status: "source_supported" | "hypothesis" }
