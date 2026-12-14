@@ -4,9 +4,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from backend.config import get_settings
 from datetime import datetime
-from backend.models.db import make_session_factory, now, Project, Idea, IdeaMessage, Decision, Research, SourceRow, StageOutput
+from backend.models.db import make_session_factory, now, Project, Idea, IdeaMessage, DeepDive, Decision, Research, SourceRow, StageOutput
 from backend.schemas.ideas import ProjectIn, IdeaApproval, IdeaRefresh, ChatQuestion
-from backend.agents import ideation, advisor
+from backend.agents import ideation, advisor, deep_dive
+from backend.schemas.deep_dive import SECTIONS
 from backend.graph.workflow import build_graph, thread_config
 from backend import llm
 from backend.llm import LLMError
@@ -188,6 +189,89 @@ def ask_about_idea(pid: int, iid: int, body: ChatQuestion):
         db.add(IdeaMessage(project_id=pid, idea_id=iid, role="assistant", content=reply.pop("answer"), extra=reply))
         db.commit()
         return _chat_view(db, pid, i)
+
+# ---------- On-demand deep dives ----------
+_dive_slots = threading.Semaphore(1)          # one section at a time: the free Groq tier allows 8k tokens/minute, one request can use ~6k
+_dive_running: set[tuple[int, str]] = set()   # (idea_id, section) running in this process
+_dive_lock = threading.Lock()
+
+def _spawn(fn, *args):
+    threading.Thread(target=fn, args=args, daemon=True).start()
+
+def _dive_out(row):
+    return {"status": row.status, "progress": row.progress, "error": row.error or None, "data": row.data,
+            "updated_at": row.updated_at.isoformat()}
+
+def _dives_view(db, pid, iid):
+    # populate_existing: a background run may have updated these rows since this session last loaded them.
+    rows = {r.section: r for r in db.query(DeepDive).filter_by(project_id=pid, idea_id=iid).execution_options(populate_existing=True)}
+    out = {}
+    for section in SECTIONS:
+        r = rows.get(section)
+        if r and r.status == "running" and (iid, section) not in _dive_running:
+            # No thread is working on it (the server restarted). Only touch it if it is still 'running' in the database.
+            db.query(DeepDive).filter_by(id=r.id, status="running").update(
+                {"status": "failed", "error": "Interrupted because the server restarted. Run it again."})
+            db.commit()
+            db.refresh(r)
+        out[section] = _dive_out(r) if r else {"status": "idle", "progress": "", "error": None, "data": None, "updated_at": None}
+    return out
+
+def _run_dive(row_id: int, iid: int, section: str, ctx: dict):
+    def report(msg: str):
+        with Session() as db:
+            row = db.get(DeepDive, row_id)
+            if row:
+                row.progress = msg[:300]; db.commit()
+    try:
+        report("Waiting for another section to finish")
+        with _dive_slots:
+            report("Starting")
+            data = deep_dive.run(section, ctx, report)
+        with Session() as db:
+            row = db.get(DeepDive, row_id)
+            row.status, row.data, row.error, row.progress = "ready", data, "", ""; db.commit()
+    except Exception as e:   # any failure must end the run, or the section would spin forever
+        log.exception("deep dive %s failed", section)
+        with Session() as db:
+            row = db.get(DeepDive, row_id)
+            row.status, row.error = "failed", (str(e) if isinstance(e, LLMError) else f"Research failed: {e}")[:1000]; db.commit()
+    finally:
+        with _dive_lock:
+            _dive_running.discard((iid, section))
+
+@app.get("/api/projects/{pid}/ideas/{iid}/deep-dives")
+def get_deep_dives(pid: int, iid: int):
+    with Session() as db:
+        _p(db, pid); _idea(db, pid, iid)
+        return _dives_view(db, pid, iid)
+
+@app.post("/api/projects/{pid}/ideas/{iid}/deep-dives/{section}")
+def start_deep_dive(pid: int, iid: int, section: str, force: bool = False):
+    """Start researching one section. Returns at once; poll GET .../deep-dives for progress. A finished section is reused unless force=true."""
+    if section not in SECTIONS:
+        raise HTTPException(404, {"error": "unknown_section", "sections": list(SECTIONS)})
+    with Session() as db:
+        p = _p(db, pid); i = _idea(db, pid, iid)
+        research = _idea_research(db, pid, iid)
+        if section == "questions" and not research:
+            raise HTTPException(409, {"error": "needs_research", "detail": "Key questions are built from this idea's research."})
+        with _dive_lock:
+            if (iid, section) in _dive_running:
+                return _dives_view(db, pid, iid)
+            row = db.query(DeepDive).filter_by(project_id=pid, idea_id=iid, section=section).first()
+            if row and row.status == "ready" and not force:
+                return _dives_view(db, pid, iid)
+            _dive_running.add((iid, section))
+        if row:
+            row.status, row.progress, row.error = "running", "Queued", ""
+        else:
+            row = DeepDive(project_id=pid, idea_id=iid, section=section, status="running", progress="Queued")
+            db.add(row)
+        db.commit()
+        ctx = {"idea": _idea_out(i), "brief": _brief(p), "research": research, "assessment": _idea_assessment(db, pid, iid)}
+        _spawn(_run_dive, row.id, iid, section, ctx)
+        return _dives_view(db, pid, iid)
 
 @app.delete("/api/projects/{pid}/ideas/{iid}/chat")
 def clear_chat(pid: int, iid: int):
