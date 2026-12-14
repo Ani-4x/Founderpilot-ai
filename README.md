@@ -1,100 +1,110 @@
 # FounderPilot AI
 
-An AI research agent that helps founders turn a vague startup idea into an evidence-backed MVP plan, while keeping the founder in control of every strategic decision.
+An AI research workspace that helps a founder turn a vague startup idea into an evidence-backed MVP plan, while keeping every strategic decision with the founder.
 
-> **Status: working MVP, not yet live-tested with a real LLM.** The full flow is built end to end: idea -> ideas -> checkpoint 1 -> research -> validation -> checkpoint 2 -> MVP blueprint, with a Next.js frontend. Automated tests use mocked LLM and search calls. Use the **System check** panel on the home page to confirm your own LLM key and web search work. Report export, benchmarking and a few polish items are still to come (see below).
+You describe a problem. Agents explore solutions, research competitors on the live web, challenge the idea and draft an MVP blueprint. The workflow **genuinely pauses twice** (a LangGraph interrupt each time) and nothing proceeds until you decide.
 
-## What works today
+> **Status: feature-complete MVP, tested with mocks.** The full flow runs end to end and 61 automated tests pass, but those tests mock the LLM and web search. Live LLM and live search have to be verified on your own keys: use the **System check** on the home page. Report/PDF export and time-saved benchmarking are **not built yet** (see [Known gaps](#known-gaps)).
 
-| Stage | Status |
+## How it works
+
+```
+Describe idea -> Ideation Agent -> CHECKPOINT 1 (you shortlist up to 3 ideas)
+  -> Market Research Agent -> Validation/Critic Agent
+  -> CHECKPOINT 2 (you choose the MVP direction) -> MVP Planner -> Blueprint
+```
+
+| Stage | What happens | Who decides |
+|---|---|---|
+| Ideation | 5-10 distinct solutions with pros, cons, complexity and the assumptions each depends on | The agent proposes |
+| Idea workspace | Refresh for a new set, classify each idea, ask the advisor questions | You explore |
+| **Checkpoint 1** | Shortlist up to 3 ideas, add notes | **You** |
+| Research | Live search, page fetch, quote-verified competitors and claims | The agent, evidence-checked |
+| Validation | Six scored criteria, risks, "Challenge My Idea", adjustable weights | The agent argues, you weigh |
+| **Checkpoint 2** | Pick the final idea, record your reasoning and constraints | **You** (never auto-picked) |
+| Planner | Features, architecture, weekly roadmap, experiments, business model, budget | The agent drafts |
+
+## Feature status
+
+| Area | Status |
 |---|---|
-| Project creation with validated founder input (Zod + Pydantic) | Done |
-| Ideation Agent (5-10 distinct solutions) | Done |
-| **Human Checkpoint 1** - select up to 3 ideas (real LangGraph pause/resume) | Done |
-| Market Research Agent (live search, page fetch, quote-verified evidence) | Done |
-| Validation/Critic Agent: 6 scored criteria, risks, "Challenge My Idea" | Done |
-| Deterministic weighted scoring with adjustable weights | Done |
-| **Human Checkpoint 2** - founder chooses the final MVP (never auto-picked) | Done |
-| MVP Planner: features, architecture, roadmap, experiments, business model | Done |
-| Deterministic budget calculator with editable assumptions | Done |
-| Next.js frontend: landing, form, idea explorer, research, validation, blueprint, dashboard | Done |
-| LLM + web-search diagnostics (`/api/llm/check`, `/api/tools/check`) | Done |
-| HTML report + PDF export, time-saved benchmarking | **Not built** (only a browser "Print / save as PDF" button) |
-| Rejecting or editing ideas at Checkpoint 1 | **Not built** (select and add notes only) |
-| shadcn/ui, Recharts, authentication | **Not used / not built** |
+| Validated project input (Pydantic on the backend, guided 4-step wizard on the frontend) | Done |
+| Ideation Agent with schema validation and retries | Done |
+| **Idea refresh**: a different set from the same brief, earlier ideas and shortlist kept, repeats rejected | Done |
+| **Value classification**: Painkiller / Desire-driven / Hybrid with a profile (why, motivation, necessity, frequency, willingness to pay) | Done |
+| **Idea advisor chat**: per-idea Q&A grounded in that idea's brief, research and assessment | Done |
+| Checkpoint 1 and 2 with real pause/resume, idempotent approvals (409 on repeat) | Done |
+| Market Research Agent: bounded search-extract-refine loop, quote-verified evidence | Done |
+| Validation/Critic Agent, deterministic weighted scoring, evidence-backed labels | Done |
+| MVP Planner and deterministic budget calculator (editable assumptions) | Done |
+| Retry after an LLM failure (research and planning resume from the saved checkpoint) | Done |
+| LLM provider abstraction (Groq or Ollama) with rate-limit waits and clear error messages | Done |
+| Search fallback chain (Tavily, then Serper.dev) | Done |
+| Next.js workspace: landing, wizard, projects, idea stage, research report, validation, blueprint, light and dark themes | Done |
+| System check (LLM and web search diagnostics) | Done |
+| HTML report and **PDF export** | Not built (browser Print button only) |
+| **Time-saved benchmarking** | Not built |
+| Authentication | Not built (local single-user use) |
 
-## Architecture
+## The idea workspace
 
-```
-Client -> FastAPI -> LangGraph workflow -> agents -> LLM provider + research tools
-                          |                                  |
-                  SQLite checkpoints               SQLite app data (SQLAlchemy)
-```
-
-Graph: `START -> ideation -> human_approval_1 (interrupt) -> research -> validation -> human_approval_2 (interrupt) -> planner -> END`
-
-- **Two separate SQLite databases.** Application records (`founderpilot.db`) are kept apart from LangGraph checkpoints (`checkpoints.db`).
-- **Stable thread IDs.** Each project uses the thread `project-<id>`, so a paused workflow survives page refreshes and server restarts.
-- **Idempotent approvals.** Submitting an approval twice returns `409` and does not re-run anything.
-- **LLM provider abstraction** (`backend/llm.py`). Switch between Groq (free tier) and a local Ollama model using environment variables only. No model names or keys are hardcoded.
+- **Refresh ideas** generates a new, different batch from the same brief. Earlier batches stay, and ideas whose titles repeat are rejected. Available only while you are selecting.
+- **Value type** labels each idea as a *painkiller* (solves a pain), *desire-driven* (something people want) or *hybrid*, with a profile. This is an **AI interpretation, never presented as research.** Ideas created before this feature can be classified with one call, and no AI call is made if everything is already classified.
+- **Ask anything** gives each idea its own saved conversation with an advisor. The advisor may only use the idea's brief, research and assessment. Any source URL it cites that is not in the recorded research is dropped, and an answer labelled "research" without a surviving source is downgraded to "general". Answers are tagged *research*, *estimate* or *general*. Starter questions cost no AI call.
 
 ## Evidence model
 
-The Research Agent separates what a source says from what the model believes:
+Research separates what a source says from what the model believes:
 
 - The model must return a verbatim quote for every competitor, claim and price.
 - A competitor whose quote is not found in the fetched page is dropped.
 - A claim whose quote is not found is labelled `hypothesis`; matching ones are `source_supported`.
-- Prices are kept only if their own quote verifies.
-- Missing information (for example "pricing not found for X") is listed explicitly, and a failed search is recorded rather than hidden.
+- A price is kept only if its own quote verifies.
+- Missing information (for example "pricing not found for X") is listed explicitly. Failed searches and fetches are recorded, never hidden.
 
-Limitation: a verified quote proves the page contains that text, not that the page is accurate. Features, strengths and weaknesses of a verified competitor are the model's reading of the page and are not individually checked.
+Search providers only supply URLs. The app fetches every page itself. A verified quote proves the page contains that text, not that the page is accurate.
 
-## Scoring and budget rules
+## Scoring and budget
 
-- The LLM proposes 1-5 scores for six criteria; **code** then enforces evidence rules. A criterion counts as `evidence-backed` only if it cites a URL that was actually fetched and verified. Invented citations are dropped.
-- Without a verified source, "evidence of demand" is capped at 3. Without any verified competitor, "differentiation" is capped at 3.
-- Weighted scores and rankings are computed in plain Python (`services/scoring.py`). Moving a slider never triggers an AI call.
-- The budget calculator (`services/budget.py`) is deterministic. **All money inputs default to 0**: the app does not invent vendor prices. Development hours come from the roadmap length x team size x hours per week. You enter your own rates and costs.
+- The LLM proposes 1-5 scores for six criteria: problem severity, evidence of demand, feasibility, budget fit, differentiation, time to MVP.
+- Code then enforces the evidence rules. A criterion is `evidence_backed` only if it cites a URL that was actually fetched and verified. Invented citations are dropped. Without a verified source, "evidence of demand" is capped at 3. Without a verified competitor, "differentiation" is capped at 3.
+- Weighted scores and rankings are plain Python (`services/scoring.py`). Moving a weight slider never calls the LLM.
+- The budget calculator (`services/budget.py`) is deterministic. **All money inputs default to 0**: the app does not invent vendor prices. Development hours come from roadmap weeks x team size x hours per week. The blueprint also has a clearly labelled, illustrative what-if scenario that is not saved.
 
-## Security measures
+## Architecture
+
+```
+Next.js frontend -> FastAPI -> LangGraph workflow -> agents -> LLM provider + research tools
+                                   |                                   |
+                           SQLite checkpoints                 SQLite app data (SQLAlchemy)
+```
+
+- Graph: `ideation -> human_approval_1 (interrupt) -> research -> validation -> human_approval_2 (interrupt) -> planner`.
+- **Two separate SQLite databases**: application records (`founderpilot.db`) and LangGraph checkpoints (`checkpoints.db`). Each project uses the thread `project-<id>`, so a paused workflow survives refreshes and restarts.
+- Tables: `projects`, `ideas`, `idea_messages`, `decisions`, `research`, `sources`, `stage_outputs`. New columns on existing databases are added automatically at startup.
+- Workflow statuses: `created`, `running_ideation`, `awaiting_idea_selection`, `running_research`, `research_failed`, `awaiting_mvp_direction`, `planning`, `planning_failed`, `blueprint_ready`.
+- Agents: `ideation` (also refresh and classification), `research`, `validation`, `planner`, `advisor`.
+
+## Security
 
 - SSRF protection: only http/https on ports 80/443; private, loopback, link-local and reserved addresses blocked; every redirect re-validated. (DNS rebinding between check and connect is not covered.)
-- Response size limits, content-type checks and request timeouts.
-- Web page text is passed to the model as untrusted data, and anything the model returns is verified against the page text.
+- Response size limits, content-type checks, request timeouts.
+- Web page text, idea text and chat history are passed to the model as untrusted data, and model output is verified against the source text.
 - Secrets come from environment variables only.
-- No authentication yet: run locally. Do not deploy publicly as-is.
+- No authentication, and CORS allows only `localhost:3000`. **Run locally. Do not deploy publicly as-is.**
 
 ## Setup
 
-Requires Python 3.11+.
+Requires Python 3.11+ and Node 18+.
 
 ```bash
 git clone https://github.com/sawali02/Founderpilot-ai
 cd Founderpilot-ai
 python -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements.txt
-cp .env.example .env     # then edit .env
-uvicorn backend.main:app --reload
+cp .env.example .env            # then edit .env (below)
+uvicorn backend.main:app --reload          # http://localhost:8000/docs
 ```
-
-API docs are served at http://localhost:8000/docs.
-
-> **Groq retires models regularly.** `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` were shut down on 16 Aug 2026 and now return 404. If the System check fails with "model not found", it lists the models your key can use; copy one into `GROQ_MODEL` and restart the backend.
-
-### Configure web search
-
-Search uses a fallback chain: **Tavily first, then Serper.dev**. If Tavily errors (bad key, rate or plan limit) or returns nothing, the same query goes to Serper automatically. Providers without a key are skipped.
-
-```
-SEARCH_PROVIDERS=tavily,serper
-TAVILY_API_KEY=tvly-your-key        # app.tavily.com
-SERPER_API_KEY=your-serper-key      # serper.dev
-```
-
-You can set just one key. Only if neither is set does search fail, with the message "No search provider configured". Both providers only supply URLs: the app fetches each page itself and verifies every quote, so evidence rules are unchanged. DuckDuckGo's keyless endpoint is still available (`SEARCH_PROVIDERS=duckduckgo`) but it usually answers HTTP 202 and is not recommended. Check each provider's dashboard for current free-tier limits. The **Test web search** button reports which provider actually answered. Restart the backend after editing `.env`.
-
-### Run the frontend
 
 ```bash
 cd frontend
@@ -103,81 +113,114 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Open the home page and press **Test LLM** and **Test web search** first. If the LLM check fails, the message tells you what is missing (for example a key or model name). The backend allows requests from `localhost:3000` only.
+The frontend loads Inter and Source Serif 4 through `next/font/google`, so the first build needs internet access.
 
-### Configure an LLM (free options)
+### LLM (free options)
 
-**Groq free tier:** create a key at console.groq.com, then set in `.env`:
+Groq free tier:
 ```
 LLM_PROVIDER=groq
 GROQ_API_KEY=your_key
 GROQ_MODEL=openai/gpt-oss-20b
 ```
+Groq retires models regularly, and older names such as `llama-3.1-8b-instant` can return 404. If the System check says the model is not found, it lists the models your key can use; copy one into `GROQ_MODEL` and restart. Rate limits are handled by waiting for the time Groq asks for, up to a cap.
 
-The free tier allows about 8,000 tokens per minute, and each researched page uses roughly 3,500. When Groq answers 429, the backend waits the time Groq asks for (up to 65 s) and retries up to 4 times, so research on the free tier is slow (several minutes per idea) rather than failing. If Groq's JSON mode rejects a response ("Failed to validate JSON"), the request is retried once without JSON mode.
+Ollama (local): `LLM_PROVIDER=ollama` and `OLLAMA_MODEL=<model you pulled>`.
 
-**Ollama (local):** install Ollama, pull a model, then set:
+### Web search
+
+Search tries providers in order, so a Tavily error or empty result falls through to Serper:
 ```
-LLM_PROVIDER=ollama
-OLLAMA_MODEL=<model you pulled>
+SEARCH_PROVIDERS=tavily,serper
+TAVILY_API_KEY=tvly-...          # app.tavily.com
+SERPER_API_KEY=...               # serper.dev
 ```
+Set one or both keys; providers without a key are skipped. DuckDuckGo is available only if you name it (`SEARCH_PROVIDERS=duckduckgo`) and is usually blocked with HTTP 202. Check each provider's dashboard for current free-tier limits. Restart the backend after editing `.env`.
+
+### First run
+
+1. Open http://localhost:3000 and press **Test LLM** and **Test web search**. Both should say working.
+2. Create a project, generate ideas, shortlist up to 3, review research and validation, choose your MVP.
+
+Research and validation run inside one request and can take a few minutes. Keep the tab open.
 
 ## API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/api/health` | Health check |
-| GET | `/api/llm/check` | Sends a tiny prompt to the configured LLM; reports ok, latency or the error |
-| GET | `/api/tools/check` | Runs one live web search; reports ok or the error |
+| GET | `/api/llm/check` | Tiny prompt to the configured LLM; reports ok, latency or the error |
+| GET | `/api/tools/check` | One live search; reports which provider answered, or why none did |
 | POST / GET | `/api/projects` | Create / list projects |
 | GET | `/api/projects/{id}` | Project details |
 | POST | `/api/projects/{id}/start` | Run ideation, pause at Checkpoint 1 |
 | GET | `/api/projects/{id}/status` | Workflow status and paused node |
-| GET | `/api/projects/{id}/ideas` | Generated ideas |
-| POST | `/api/projects/{id}/approve-ideas` | Checkpoint 1: submit 1-3 ideas; runs research and validation, pauses at Checkpoint 2 |
+| GET | `/api/projects/{id}/ideas` | All ideas, all batches |
+| POST | `/api/projects/{id}/ideas/refresh` | New set of ideas (optional guidance) |
+| POST | `/api/projects/{id}/ideas/classify` | Classify unclassified ideas |
+| GET / POST / DELETE | `/api/projects/{id}/ideas/{iid}/chat` | Read, ask, or clear the idea advisor chat |
+| POST | `/api/projects/{id}/approve-ideas` | Checkpoint 1: submit 1-3 ideas; runs research and validation |
 | POST | `/api/projects/{id}/retry-research` | Resume research/validation after an LLM failure |
 | GET | `/api/projects/{id}/research` | Competitors, claims, sources, gaps |
-| GET | `/api/projects/{id}/validation` | Assessments, default weights, ranking |
-| POST | `/api/projects/{id}/validation/score` | Recompute ranking for custom weights (no LLM) |
-| POST | `/api/projects/{id}/approve-mvp` | Checkpoint 2: choose the final idea and record reasoning; runs the planner |
+| GET | `/api/projects/{id}/validation` | Assessments, weights, ranking |
+| POST | `/api/projects/{id}/validation/score` | Re-rank for custom weights (no LLM) |
+| POST | `/api/projects/{id}/approve-mvp` | Checkpoint 2: choose the final idea; runs the planner |
 | POST | `/api/projects/{id}/retry-planning` | Resume planning after an LLM failure |
 | GET | `/api/projects/{id}/blueprint` | MVP blueprint and budget |
 | POST | `/api/projects/{id}/budget` | Update budget assumptions and recalculate |
 
-Typical flow: create a project, `start`, read `ideas`, `approve-ideas`, read `research` and `validation`, `approve-mvp`, read `blueprint`. Every approval returns `409` if repeated.
+Approvals and refreshes return `409` when repeated or out of order.
+
+## Frontend
+
+Next.js 14 (App Router), TypeScript, Tailwind, Lucide icons, React Hook Form and Zod. Light is the default theme; dark is a saved toggle. Before/after screenshots are in `docs/frontend-transformation/`.
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing page, interactive workflow demo, System check |
+| `/new` | Four-step wizard: problem, audience, constraints, review |
+| `/projects` | Saved projects with stage and progress |
+| `/projects/[id]` | The workspace: idea stage (checkpoint 1), research report, validation (checkpoint 2), blueprint |
+
+Key components: `AppSidebar`, `workspace/IdeaStage`, `workspace/IdeaChat`, `workspace/ResearchReport`, `workspace/ValueType`, `ResearchEvidence` (competitor matrix), `ValidationPanel`, `CriteriaChart`, `BlueprintPanel`, `BudgetScenario`, `SystemCheck`. All data comes from the backend; nothing on screen is simulated.
 
 ## Tests
 
 ```bash
-pytest backend/tests
+pytest backend/tests          # 61 tests
+cd frontend && npx tsc --noEmit
 ```
 
-34 tests cover input validation, ideation retries, both checkpoints (pause, resume, double-submit, invalid selections), LLM failure and retry at research and planning, SSRF blocking, search parsing and deduplication, quote verification, bounded research loops, prompt-injection resistance, evidence caps on scores, weighted scoring, budget math and the LLM diagnostics endpoint. External model and search calls are mocked, so no paid or live services are needed to run them.
-
-The frontend compiles under strict TypeScript (`npm run build`), but it has not been click-tested in a browser against a live LLM.
-
-**Not yet verified:** live LLM calls and live web search have not been run end to end. Use the System check panel, then run one real project before relying on the output. Free-tier rate limits may slow a full run; research and validation run inside a single request and can take a few minutes.
+Covered: input validation, ideation retries, both checkpoints (pause, resume, repeats, invalid picks), failure and retry at research and planning, idea refresh/classify/chat, source filtering, SSRF blocking, search parsing and fallback, quote verification, bounded research loops, prompt-injection resistance, score caps, weighted scoring, budget maths, LLM error and rate-limit handling, and database column upgrades. All external calls are mocked, so the tests need no keys.
 
 ## Project layout
 
 ```
 backend/
-  agents/    ideation, research, validation, planner
+  agents/    ideation, research, validation, planner, advisor
   graph/     workflow.py (LangGraph state, nodes, SQLite checkpointer)
-  tools/     search.py, safe_fetch.py
+  tools/     search.py (Tavily, Serper), safe_fetch.py
   services/  scoring.py, budget.py (deterministic maths)
   schemas/   Pydantic models
   models/    SQLAlchemy tables
   tests/
   llm.py     provider abstraction
   main.py    FastAPI app
-frontend/    Next.js (App Router, TypeScript, Tailwind, React Hook Form, Zod)
+frontend/    Next.js app (app/, components/, lib/, types/)
+docs/        frontend screenshots
 ```
+
+## Known gaps
+
+- No report or PDF export (the blueprint has a browser Print button) and no benchmarking page, so measured time savings are not recorded yet.
+- Live LLM and live search have not been run against this exact code by the test suite; mocks only.
+- Research and validation run in one long request instead of a background job with progress polling.
+- No authentication; CORS is limited to `localhost:3000`.
+- Free-tier rate limits can slow a full run.
 
 ## Roadmap
 
-1. HTML report and PDF export
-2. Time-saved benchmarking (agent timings, manual baselines entered by you, no fabricated numbers)
-3. Reject/edit ideas at Checkpoint 1
-4. Background execution with progress polling instead of long requests
-5. Access control before any public deployment
+1. HTML report with PDF export
+2. Time-saved benchmarking (agent timings plus manual baselines you enter, never invented)
+3. Background execution with progress polling
+4. Access control before any public deployment
