@@ -1,5 +1,16 @@
-from typing import Literal
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
+
+ValueType = Literal["painkiller", "desire", "hybrid"]
+
+class ValueProfile(BaseModel):
+    """Why customers would want the product. An AI interpretation, never presented as research."""
+    why: str = Field(min_length=1, max_length=600)              # why the idea belongs in its category
+    motivation: str = Field(min_length=1, max_length=600)       # what drives a customer to use it
+    necessity: Literal["essential", "important", "discretionary"]
+    necessity_note: str = Field(default="", max_length=400)
+    frequency: str = Field(min_length=1, max_length=300)        # how often the need or desire comes up
+    willingness_to_pay: list[str] = Field(default_factory=list, max_length=6)
 
 class Idea(BaseModel):
     title: str
@@ -9,6 +20,16 @@ class Idea(BaseModel):
     cons: list[str] = Field(min_length=1)
     complexity: Literal["low", "medium", "high"]
     assumptions: list[str] = Field(default_factory=list)
+    value_type: Optional[ValueType] = None
+    value_profile: Optional[ValueProfile] = None
+
+class Classification(BaseModel):
+    index: int
+    value_type: ValueType
+    value_profile: ValueProfile
+
+class ClassificationOutput(BaseModel):
+    ideas: list[Classification]
 
 class IdeationOutput(BaseModel):
     core_problem: str
@@ -31,3 +52,9 @@ class IdeaApproval(BaseModel):
     selected_ids: list[int] = Field(min_length=1, max_length=3)
     rejected_ids: list[int] = Field(default_factory=list)
     notes: str = Field(default="", max_length=4000)
+
+class IdeaRefresh(BaseModel):
+    guidance: str = Field(default="", max_length=500)   # optional steer, e.g. "more B2C ideas"
+
+class ChatQuestion(BaseModel):
+    question: str = Field(min_length=2, max_length=1000)

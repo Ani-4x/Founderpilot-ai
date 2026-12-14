@@ -1,5 +1,9 @@
 export interface Project { id: number; name: string; workflow_status: string; updated_at: string; problem_statement?: string; industry?: string; geography?: string; budget?: number; currency?: string; timeline?: string; team_size?: number }
-export interface Idea { id: number; title: string; description: string; target_audience: string; pros: string[]; cons: string[]; complexity: string; assumptions: string[]; selected: boolean }
+export type ValueType = "painkiller" | "desire" | "hybrid";
+export interface ValueProfile { why: string; motivation: string; necessity: "essential" | "important" | "discretionary"; necessity_note: string; frequency: string; willingness_to_pay: string[] }
+export interface Idea { id: number; title: string; description: string; target_audience: string; pros: string[]; cons: string[]; complexity: string; assumptions: string[]; selected: boolean; batch?: number; value_type?: ValueType | null; value_profile?: ValueProfile | null }
+export interface ChatMessage { id: number; role: "user" | "assistant"; content: string; created_at: string; highlights?: string[]; basis?: "research" | "estimate" | "general"; sources?: string[]; follow_ups?: string[] }
+export interface ChatView { messages: ChatMessage[]; suggestions: string[] }
 export interface Competitor { name: string; website: string | null; pricing: string | null; features: string[]; strengths: string[]; weaknesses: string[]; evidence_quote: string; source_url: string }
 export interface Claim { claim: string; quote: string; source_url: string; status: "source_supported" | "hypothesis" }
 export interface Source { title: string; url: string; retrieved_at: string; extracted_evidence: string; verification_status: string; error?: string | null }

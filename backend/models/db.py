@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import ForeignKey, String, Text, JSON, DateTime, Float, Integer, Boolean, create_engine
+from sqlalchemy import ForeignKey, String, Text, JSON, DateTime, Float, Integer, Boolean, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 def now(): return datetime.now(timezone.utc)
@@ -36,6 +36,20 @@ class Idea(Base):
     complexity: Mapped[str] = mapped_column(String(10))
     assumptions: Mapped[list] = mapped_column(JSON, default=list)
     selected: Mapped[bool] = mapped_column(Boolean, default=False)
+    batch: Mapped[int] = mapped_column(Integer, default=1)                 # 1 = first generation; refreshes add 2, 3, ...
+    value_type: Mapped[str | None] = mapped_column(String(12), nullable=True)   # painkiller | desire | hybrid
+    value_profile: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+class IdeaMessage(Base):
+    """One turn of the founder's 'ask anything' conversation about a single idea."""
+    __tablename__ = "idea_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    idea_id: Mapped[int] = mapped_column(ForeignKey("ideas.id"), index=True)
+    role: Mapped[str] = mapped_column(String(10))                          # user | assistant
+    content: Mapped[str] = mapped_column(Text)
+    extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)        # assistant: highlights, sources, follow-ups
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 class Decision(Base):
     __tablename__ = "decisions"
@@ -73,7 +87,22 @@ class StageOutput(Base):
     data: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
+# Columns added after the first release. create_all() makes new tables but never alters existing ones.
+_ADDED_COLUMNS = {"ideas": {"batch": "INTEGER NOT NULL DEFAULT 1", "value_type": "VARCHAR(12)", "value_profile": "JSON"}}
+
+def _add_missing_columns(engine):
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, columns in _ADDED_COLUMNS.items():
+            if not insp.has_table(table):
+                continue
+            have = {c["name"] for c in insp.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
 def make_session_factory(url: str):
     engine = create_engine(url, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)
