@@ -51,6 +51,20 @@ class IdeaMessage(Base):
     extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)        # assistant: highlights, sources, follow-ups
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
+class DeepDive(Base):
+    """On-demand research section for one idea (questions | competitors | customers | market)."""
+    __tablename__ = "deep_dives"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    idea_id: Mapped[int] = mapped_column(ForeignKey("ideas.id"), index=True)
+    section: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(10), default="running")      # running | ready | failed
+    progress: Mapped[str] = mapped_column(String(300), default="")
+    data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
 class Decision(Base):
     __tablename__ = "decisions"
     id: Mapped[int] = mapped_column(primary_key=True)

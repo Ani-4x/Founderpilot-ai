@@ -16,7 +16,7 @@ function inline(text: string): ReactNode[] {
 }
 
 /** Paragraphs and "- " / "1. " lists: the only formatting the advisor is asked to use. */
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   const flush = () => {
@@ -42,7 +42,7 @@ function Rich({ text }: { text: string }) {
   return <div className="chat-rich">{blocks}</div>;
 }
 
-function Answer({ m }: { m: ChatMessage }) {
+export function Answer({ m }: { m: ChatMessage }) {
   const [label, cls] = BASIS[m.basis ?? "general"] ?? BASIS.general;
   return <div className="chat-answer">
     <Rich text={m.content} />
@@ -66,7 +66,10 @@ export default function IdeaChat({ projectId, idea, hasResearch }: { projectId: 
     let current = true;
     api.chat(projectId, idea.id).then(v => { if (current) setView(v); })
       .catch((e: Error) => { if (current) setError({ message: e.message }); });
-    return () => { current = false; };
+    // Follow-up questions asked from research sections land in this same conversation.
+    const refresh = (e: Event) => { if ((e as CustomEvent<number>).detail === idea.id) api.chat(projectId, idea.id).then(v => { if (current) setView(v); }).catch(() => undefined); };
+    window.addEventListener("idea-chat-updated", refresh);
+    return () => { current = false; window.removeEventListener("idea-chat-updated", refresh); };
   }, [projectId, idea.id]);
 
   // Bring the newest question to the top of the log so its answer reads from the start; never scrolls the page.
