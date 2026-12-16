@@ -698,3 +698,15 @@ g[data-missing="true"] .c-key, g[data-missing="true"] .c-val { fill: rgb(var(--s
 @media (max-width: 760px) { .market-layout { grid-template-columns: minmax(0, 1fr); } }
 .channel-type { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(var(--slate-500)); }
 .channel-list + .channel-group { margin-top: 18px; }
+
+/* ---------- Access password ---------- */
+.access-gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgb(12 16 32 / .72); backdrop-filter: blur(6px); animation: enter .2s ease-out; }
+.access-card { display: grid; gap: 12px; width: min(400px, 100%); padding: 28px; border: 1px solid rgb(var(--slate-200)); border-radius: 16px; background: rgb(var(--panel)); box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
+.access-brand { margin-bottom: 6px; color: rgb(var(--slate-900)); }
+.access-brand svg { color: var(--accent); }
+.access-card h1 { display: flex; align-items: center; gap: 9px; font-size: 22px; font-weight: 600; color: rgb(var(--slate-900)); }
+.access-card h1 svg { color: var(--accent); }
+.access-card > p { font-size: 13.5px; color: rgb(var(--slate-600)); }
+.access-card .field { margin-top: 4px; }
+.access-error { font-size: 13px; color: rgb(var(--red-700)); }
+.side-footer { flex-wrap: wrap; }

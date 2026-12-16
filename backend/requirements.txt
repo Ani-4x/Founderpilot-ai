@@ -7,4 +7,7 @@ httpx
 beautifulsoup4
 langgraph
 langgraph-checkpoint-sqlite
+langgraph-checkpoint-postgres
+psycopg[binary]
+psycopg-pool
 pytest

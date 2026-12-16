@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from sqlalchemy import ForeignKey, String, Text, JSON, DateTime, Float, Integer, Boolean, create_engine, inspect, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker, validates
 
 def now(): return datetime.now(timezone.utc)
 
@@ -39,6 +39,10 @@ class Idea(Base):
     batch: Mapped[int] = mapped_column(Integer, default=1)                 # 1 = first generation; refreshes add 2, 3, ...
     value_type: Mapped[str | None] = mapped_column(String(12), nullable=True)   # painkiller | desire | hybrid
     value_profile: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+    @validates("title")
+    def _fit_title(self, _key, value: str) -> str:
+        return (value or "")[:300]   # Postgres enforces the column length; SQLite does not
 
 class IdeaMessage(Base):
     """One turn of the founder's 'ask anything' conversation about a single idea."""
@@ -115,8 +119,20 @@ def _add_missing_columns(engine):
                 if name not in have:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
 
+def sqlalchemy_url(url: str) -> str:
+    """Hosted Postgres (e.g. Neon) hands out postgres:// or postgresql:// URLs; use the psycopg 3 driver for both."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
 def make_session_factory(url: str):
-    engine = create_engine(url, connect_args={"check_same_thread": False})
+    url = sqlalchemy_url(url)
+    if url.startswith("sqlite"):
+        engine = create_engine(url, connect_args={"check_same_thread": False})
+    else:
+        # Neon suspends idle databases and drops their connections: test each pooled connection before use.
+        engine = create_engine(url, pool_pre_ping=True, pool_recycle=240, pool_size=5, max_overflow=5)
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)
