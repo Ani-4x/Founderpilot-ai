@@ -16,12 +16,31 @@ function explain(detail: unknown): string {
   return "Unknown error";
 }
 
+// ---------- Access password (hosted deployments) ----------
+const KEY = "founder-access-key";
+export const ACCESS_EVENT = "founder-access-required";
+export function getAccessKey(): string {
+  try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; }
+}
+export function setAccessKey(value: string | null) {
+  try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* private mode: asked again next visit */ }
+}
+
+const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(API);
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  const key = typeof window === "undefined" ? "" : getAccessKey();
   try {
-    res = await fetch(API + path, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });
+    res = await fetch(API + path, { ...init, headers: { "Content-Type": "application/json", ...(key ? { "X-Access-Key": key } : {}) }, cache: "no-store" });
   } catch {
-    throw new ApiError(0, `Cannot reach the backend at ${API || "the same-origin API proxy"}. Is uvicorn running?`);
+    throw new ApiError(0, local
+      ? `Cannot reach the backend at ${API}. Is uvicorn running?`
+      : "Cannot reach the server. On free hosting it sleeps when idle and takes about a minute to wake up; please try again shortly.");
+  }
+  if (res.status === 401) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_EVENT));
+    throw new ApiError(401, "This workspace is password protected. Enter the access password to continue.");
   }
   if (!res.ok) {
     let body: { detail?: unknown } = {};
@@ -33,6 +52,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T,>(path: string, body?: unknown) => req<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const api = {
+  auth: () => req<{ ok: boolean; protected: boolean }>("/api/auth"),
   checkLlm: () => req<Check>("/api/llm/check"),
   checkSearch: () => req<Check>("/api/tools/check"),
   projects: () => req<Project[]>("/api/projects"),

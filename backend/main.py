@@ -1,5 +1,6 @@
-import logging, threading, time
-from fastapi import FastAPI, HTTPException
+import asyncio, hmac, logging, threading, time
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from backend.config import get_settings
@@ -17,10 +18,43 @@ from backend.services import scoring, budget
 
 log = logging.getLogger("founderpilot")
 app = FastAPI(title="FounderPilot AI")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"], allow_methods=["*"], allow_headers=["*"])
 _s = get_settings()
 Session = make_session_factory(_s.app_db_url)
 graph = build_graph(_s.checkpoint_db)
+
+# ---------- Access control (a single shared password for hosted deployments) ----------
+OPEN_PATHS = {"/api/health"}
+
+@app.middleware("http")
+async def require_access_key(request: Request, call_next):
+    """When ACCESS_PASSWORD is set, every API call must carry it. Unset (local use) means no check."""
+    password = _s.access_password
+    if password and request.method != "OPTIONS" and request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS:
+        given = request.headers.get("x-access-key", "")
+        if not hmac.compare_digest(given.encode(), password.encode()):
+            if given:
+                await asyncio.sleep(1)   # slow down password guessing
+            return JSONResponse({"detail": {"error": "access_denied"}}, status_code=401)
+    return await call_next(request)
+
+# Added after the access check so CORS headers are present even on 401 responses (the browser needs them to read the error).
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in _s.cors_origins.split(",") if o.strip()],
+                   allow_methods=["*"], allow_headers=["*"])
+
+# ---------- Recovery: steps interrupted by a restart ----------
+# Free hosts restart services without warning. A step that was running when the process died would otherwise stay
+# "running" forever with no way to retry. Turn each into the state from which the founder can retry.
+INTERRUPTED = {"running_ideation": "created", "running_research": "research_failed", "planning": "planning_failed"}
+
+def recover_interrupted_steps():
+    with Session() as db:
+        for p in db.query(Project).filter(Project.workflow_status.in_(list(INTERRUPTED))):
+            log.warning("project %s was interrupted during %s; marking it retryable", p.id, p.workflow_status)
+            p.workflow_status = INTERRUPTED[p.workflow_status]
+        db.query(DeepDive).filter_by(status="running").update({"status": "failed", "error": "Interrupted because the server restarted. Run it again."})
+        db.commit()
+
+recover_interrupted_steps()
 
 def _p(db, pid):
     p = db.get(Project, pid)
@@ -46,6 +80,11 @@ def _summary(p): return {"id": p.id, "name": p.name, "workflow_status": p.workfl
 
 @app.get("/api/health")
 def health(): return {"status": "ok"}
+
+@app.get("/api/auth")
+def auth_check():
+    """Reached only with a valid access key (or when no password is set); the frontend uses it to test a password."""
+    return {"ok": True, "protected": bool(_s.access_password)}
 
 @app.post("/api/projects", status_code=201)
 def create_project(body: ProjectIn):

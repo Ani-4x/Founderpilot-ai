@@ -1,7 +1,6 @@
 import os, tempfile
 d = tempfile.mkdtemp()
-os.environ["APP_DB_URL"] = f"sqlite:///{d}/app.db"
-os.environ["CHECKPOINT_DB"] = f"{d}/cp.db"
+# The test databases are set up in conftest.py, before any module imports the app.
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError

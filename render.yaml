@@ -1,0 +1,35 @@
+# Render Blueprint for the FounderPilot backend (free web service).
+# New -> Blueprint in the Render dashboard, pick this repo, then fill in the secret values it asks for.
+services:
+  - type: web
+    name: founderpilot-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    # One process only: background research threads and restart recovery assume a single worker.
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: SEARCH_PROVIDERS
+        value: tavily,serper
+      # Secrets: Render asks for these when the Blueprint is created. Never commit them.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: SERPER_API_KEY
+        sync: false
+      - key: APP_DB_URL          # Neon connection string (postgresql://...)
+        sync: false
+      - key: CHECKPOINT_DB       # the same Neon connection string
+        sync: false
+      - key: ACCESS_PASSWORD     # the password people type to open the app
+        sync: false
+      - key: CORS_ORIGINS        # your Vercel URL, e.g. https://founderpilot.vercel.app
+        sync: false

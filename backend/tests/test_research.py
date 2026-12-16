@@ -1,6 +1,6 @@
 import os, tempfile, json
 d = tempfile.mkdtemp()
-os.environ.setdefault("APP_DB_URL", f"sqlite:///{d}/a.db"); os.environ.setdefault("CHECKPOINT_DB", f"{d}/c.db")
+# Test databases: see conftest.py.
 import httpx, pytest
 from backend import llm
 from backend.tools import safe_fetch, search

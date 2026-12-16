@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Layers, Moon, PenLine, Plus, Sun, Zap } from "lucide-react";
-import { api } from "@/lib/api";
+import { Layers, Lock, Moon, PenLine, Plus, Sun, Zap } from "lucide-react";
+import { api, getAccessKey, setAccessKey } from "@/lib/api";
 import { stageInfo } from "@/lib/stages";
 import { projectTitle } from "@/lib/format";
 import type { Project } from "@/types";
@@ -12,7 +12,8 @@ export default function AppSidebar() {
   const path = usePathname();
   const [dark, setDark] = useState(false);
   const [recent, setRecent] = useState<Project[]>([]);
-  useEffect(() => setDark(document.documentElement.dataset.theme === "dark"), []);
+  const [hasKey, setHasKey] = useState(false);
+  useEffect(() => { setDark(document.documentElement.dataset.theme === "dark"); setHasKey(!!getAccessKey()); }, []);
   // Refresh on navigation so new projects and status changes show up; a failure just hides the list.
   useEffect(() => {
     let current = true;
@@ -54,6 +55,8 @@ export default function AppSidebar() {
     </div>
     <div className="side-footer">
       <span>Theme</span>
+      {hasKey && <button type="button" className="theme-toggle" title="Forget the access password on this device"
+        onClick={() => { setAccessKey(null); window.location.reload(); }}><Lock size={15} />Lock</button>}
       <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
         {dark ? <Sun size={15} /> : <Moon size={15} />}{dark ? "Light" : "Dark"}
       </button>
