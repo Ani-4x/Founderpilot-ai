@@ -31,7 +31,5 @@ services:
         sync: false
       - key: CHECKPOINT_DB       # the same Neon connection string
         sync: false
-      - key: ACCESS_PASSWORD     # the password people type to open the app
-        sync: false
       - key: CORS_ORIGINS        # your Vercel URL, e.g. https://founderpilot.vercel.app
         sync: false
