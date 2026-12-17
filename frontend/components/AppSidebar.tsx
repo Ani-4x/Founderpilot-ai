@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Layers, Lock, Moon, Plus, Sun } from "lucide-react";
-import { api, getAccessKey, setAccessKey } from "@/lib/api";
+import { Layers, Lock, LogOut, Moon, Plus, Sun, UserRound } from "lucide-react";
+import { api, getAccessKey, getSessionToken, setAccessKey, setSessionToken, type Account } from "@/lib/api";
 import { stageInfo } from "@/lib/stages";
 import { projectTitle } from "@/lib/format";
 import { PROJECTS_CHANGED } from "@/lib/projectActions";
@@ -18,7 +18,16 @@ export default function AppSidebar() {
   const [recent, setRecent] = useState<Project[]>([]);
   const [hasKey, setHasKey] = useState(false);
   const [reload, setReload] = useState(0);
-  useEffect(() => { setDark(document.documentElement.dataset.theme === "dark"); setHasKey(!!getAccessKey()); }, []);
+  const [account, setAccount] = useState<Account | null>(null);
+  useEffect(() => {
+    setDark(document.documentElement.dataset.theme === "dark"); setHasKey(!!getAccessKey());
+    if (getSessionToken()) api.me().then(setAccount).catch(() => setAccount(null));
+  }, []);
+  async function logOut() {
+    try { await api.logout(); } catch { /* the token is forgotten below either way */ }
+    setSessionToken(null);
+    window.location.href = "/";   // start over at the login screen
+  }
   // Refresh on navigation so new projects and status changes show up; a failure just hides the list.
   useEffect(() => {
     let current = true;
@@ -72,6 +81,11 @@ export default function AppSidebar() {
         </div>
       </nav>
     </>}
+    {account && <div className="side-account">
+      <span className="side-avatar" aria-hidden="true"><UserRound size={16} /></span>
+      <span className="side-email" title={account.email}>{account.email}</span>
+      <button type="button" className="side-logout" onClick={logOut} title="Log out" aria-label={`Log out of ${account.email}`}><LogOut size={15} /></button>
+    </div>}
     <div className="side-footer">
       <span>Theme</span>
       {hasKey && <button type="button" className="theme-toggle" title="Forget the access password on this device"

@@ -781,3 +781,30 @@ g[data-missing="true"] .c-key, g[data-missing="true"] .c-val { fill: rgb(var(--s
 .toast > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toast > button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: rgb(var(--slate-500)); }
 .toast > button:hover { background: rgb(var(--slate-100)); color: rgb(var(--slate-900)); }
+
+/* ---------- Accounts: log in / create account screen, and the signed-in person in the sidebar ---------- */
+.login-gate { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; overflow-y: auto; padding: 24px 16px; background: radial-gradient(1000px 500px at 50% -10%, rgb(var(--indigo-100)), transparent 70%), var(--canvas); animation: enter .2s ease-out; }
+.login-card { display: grid; gap: 16px; width: min(420px, 100%); padding: 30px 28px 24px; border: 1px solid rgb(var(--slate-200)); border-radius: 18px; background: rgb(var(--panel)); box-shadow: 0 24px 60px rgb(15 20 40 / .12); }
+.login-card h1 { font-family: var(--font-serif), Georgia, serif; font-size: 26px; font-weight: 600; line-height: 1.2; color: rgb(var(--slate-900)); }
+.login-sub { margin-top: 4px; font-size: 14px; color: rgb(var(--slate-600)); }
+.login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 11px; background: rgb(var(--slate-100)); }
+.login-tabs button { min-height: 36px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: rgb(var(--slate-600)); transition: background .15s, color .15s, box-shadow .15s; }
+.login-tabs button[aria-selected="true"] { background: rgb(var(--panel)); color: rgb(var(--slate-900)); box-shadow: 0 1px 3px rgb(15 20 40 / .1); }
+.login-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: rgb(var(--slate-700)); }
+.login-field .field { width: 100%; margin: 0; }   /* no extra space above, so the eye button centres on the box */
+.login-password { position: relative; display: block; }
+.login-password .field { padding-right: 44px; }
+.login-password button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: rgb(var(--slate-500)); }
+.login-password button:hover { background: rgb(var(--slate-100)); color: rgb(var(--slate-900)); }
+.login-hint { font-size: 12px; font-weight: 400; color: rgb(var(--slate-500)); }
+.login-card .cta { width: 100%; }
+.login-switch { text-align: center; font-size: 13.5px; color: rgb(var(--slate-600)); }
+.login-switch button { font-weight: 600; color: var(--accent); }
+.login-switch button:hover { text-decoration: underline; }
+.side-account { display: flex; align-items: center; gap: 10px; padding: 10px 8px 0; border-top: 1px solid rgb(255 255 255 / .08); margin-top: auto; min-width: 0; }
+.side-account + .side-footer { margin-top: 0; border-top: 0; padding-top: 4px; }
+.side-avatar { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--sidebar-2); border: 1px solid rgb(255 255 255 / .1); color: #c9d2f0; }
+.side-email { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--sidebar-text); }
+.side-logout { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--sidebar-muted); transition: background .15s, color .15s; }
+.side-logout:hover, .side-logout:focus-visible { background: rgb(255 255 255 / .07); color: #fff; }
+@media (max-width: 900px) { .side-account { margin: 0; padding: 0; border: 0; } .side-avatar, .side-email { display: none; } }

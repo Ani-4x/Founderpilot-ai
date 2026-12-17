@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import AppSidebar from "@/components/AppSidebar";
 import AccessGate from "@/components/AccessGate";
+import LoginGate from "@/components/LoginGate";
 import Toaster from "@/components/Toaster";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <Toaster />
+      <LoginGate />
       <AccessGate />
     </body>
   </html>;

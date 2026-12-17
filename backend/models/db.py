@@ -24,9 +24,27 @@ class UTCDateTime(TypeDecorator):
 
 class Base(DeclarativeBase): pass
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)   # stored lower-case
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+
+class AuthSession(Base):
+    """A logged-in device. Only a hash of its token is stored; logging out deletes the row."""
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
 class Project(Base):
     __tablename__ = "projects"
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Who created it; only they can see or change it. Empty only on projects from before accounts existed.
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, nullable=True, default=None)
     name: Mapped[str] = mapped_column(String(200))
     problem_statement: Mapped[str] = mapped_column(Text)
     industry: Mapped[str] = mapped_column(String(200))
@@ -124,7 +142,8 @@ class StageOutput(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now, onupdate=now)
 
 # Columns added after the first release. create_all() makes new tables but never alters existing ones.
-_ADDED_COLUMNS = {"ideas": {"batch": "INTEGER NOT NULL DEFAULT 1", "value_type": "VARCHAR(12)", "value_profile": "JSON"}}
+_ADDED_COLUMNS = {"ideas": {"batch": "INTEGER NOT NULL DEFAULT 1", "value_type": "VARCHAR(12)", "value_profile": "JSON"},
+                  "projects": {"owner_id": "INTEGER REFERENCES users(id)"}}
 
 def _add_missing_columns(engine):
     insp = inspect(engine)

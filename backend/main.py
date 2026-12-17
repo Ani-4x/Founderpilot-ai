@@ -1,11 +1,13 @@
-import asyncio, hmac, logging, threading, time
-from fastapi import FastAPI, HTTPException, Request
+import asyncio, contextvars, hmac, logging, threading, time
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 from backend.config import get_settings
-from datetime import datetime
-from backend.models.db import make_session_factory, now, Project, Idea, IdeaMessage, DeepDive, Decision, Research, SourceRow, StageOutput
+from datetime import datetime, timedelta
+from backend.models.db import make_session_factory, now, User, AuthSession, Project, Idea, IdeaMessage, DeepDive, Decision, Research, SourceRow, StageOutput
 from backend.schemas.ideas import ProjectIn, IdeaApproval, IdeaRefresh, ChatQuestion
 from backend.agents import ideation, advisor, deep_dive
 from backend.schemas.deep_dive import SECTIONS
@@ -15,6 +17,7 @@ from backend.llm import LLMError
 from backend.tools import search
 from backend.schemas.validation import MvpApproval, Weights, BudgetAssumptions, CRITERIA, LABELS
 from backend.services import scoring, budget
+from backend.services import auth as accounts
 
 log = logging.getLogger("founderpilot")
 app = FastAPI(title="FounderPilot AI")
@@ -22,20 +25,55 @@ _s = get_settings()
 Session = make_session_factory(_s.app_db_url)
 graph = build_graph(_s.checkpoint_db)
 
-# ---------- Access control (a single shared password for hosted deployments) ----------
+# ---------- Access control ----------
+# Two layers: an optional shared ACCESS_PASSWORD for the whole deployment, then each person's own account.
 OPEN_PATHS = {"/api/health"}
+# Reachable without logging in (the access password still applies to all but /api/health).
+NO_LOGIN_PATHS = OPEN_PATHS | {"/api/auth", "/api/auth/signup", "/api/auth/login"}
+
+_current_user: contextvars.ContextVar[int | None] = contextvars.ContextVar("current_user", default=None)
+
+def current_user() -> int:
+    uid = _current_user.get()
+    if uid is None:   # every route outside NO_LOGIN_PATHS runs after the login check, so this means a wiring bug
+        raise HTTPException(401, {"error": "login_required"})
+    return uid
+
+def _bearer(request: Request) -> str:
+    h = request.headers.get("authorization", "")
+    return h[7:].strip() if h[:7].lower() == "bearer " else ""
+
+def _user_for_token(token: str) -> int | None:
+    if not token:
+        return None
+    with Session() as db:
+        row = db.query(AuthSession).filter_by(token_hash=accounts.token_hash(token)).first()
+        return row.user_id if row and row.expires_at > now() else None
 
 @app.middleware("http")
-async def require_access_key(request: Request, call_next):
-    """When ACCESS_PASSWORD is set, every API call must carry it. Unset (local use) means no check."""
+async def require_access(request: Request, call_next):
+    """When ACCESS_PASSWORD is set, every API call must carry it. Then every call except signing up or logging in
+    must come from a logged-in account; that account is what _p() checks project ownership against."""
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/"):
+        return await call_next(request)
     password = _s.access_password
-    if password and request.method != "OPTIONS" and request.url.path.startswith("/api/") and request.url.path not in OPEN_PATHS:
+    if password and path not in OPEN_PATHS:
         given = request.headers.get("x-access-key", "")
         if not hmac.compare_digest(given.encode(), password.encode()):
             if given:
                 await asyncio.sleep(1)   # slow down password guessing
             return JSONResponse({"detail": {"error": "access_denied"}}, status_code=401)
-    return await call_next(request)
+    if path in NO_LOGIN_PATHS:
+        return await call_next(request)
+    uid = await run_in_threadpool(_user_for_token, _bearer(request))
+    if uid is None:
+        return JSONResponse({"detail": {"error": "login_required", "message": "Please log in to continue."}}, status_code=401)
+    reset = _current_user.set(uid)
+    try:
+        return await call_next(request)
+    finally:
+        _current_user.reset(reset)
 
 # Added after the access check so CORS headers are present even on 401 responses (the browser needs them to read the error).
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip().rstrip("/") for o in _s.cors_origins.split(",") if o.strip()],
@@ -57,8 +95,9 @@ def recover_interrupted_steps():
 recover_interrupted_steps()
 
 def _p(db, pid):
+    """The project, if it belongs to the logged-in person. Someone else's project looks exactly like a missing one."""
     p = db.get(Project, pid)
-    if not p:
+    if not p or p.owner_id != current_user():
         raise HTTPException(404, {"error": "project_not_found"})
     return p
 
@@ -86,17 +125,77 @@ def auth_check():
     """Reached only with a valid access key (or when no password is set); the frontend uses it to test a password."""
     return {"ok": True, "protected": bool(_s.access_password)}
 
+# ---------- Accounts ----------
+class Credentials(BaseModel):
+    email: str = ""
+    password: str = ""
+
+def _bad(error: str, message: str, code: int = 400):
+    raise HTTPException(code, {"error": error, "message": message})
+
+def _start_session(db, user) -> dict:
+    token = accounts.new_token()
+    db.query(AuthSession).filter(AuthSession.user_id == user.id, AuthSession.expires_at < now()).delete(synchronize_session=False)
+    db.add(AuthSession(token_hash=accounts.token_hash(token), user_id=user.id, expires_at=now() + timedelta(days=accounts.SESSION_DAYS)))
+    db.commit()
+    return {"token": token, "user": {"id": user.id, "email": user.email}}
+
+_signup_lock = threading.Lock()
+
+@app.post("/api/auth/signup", status_code=201)
+def signup(body: Credentials):
+    email = accounts.normalize_email(body.email)
+    if problem := accounts.email_problem(email):
+        _bad("invalid_email", problem)
+    if problem := accounts.password_problem(body.password):
+        _bad("weak_password", problem)
+    hashed = accounts.hash_password(body.password)
+    with _signup_lock, Session() as db:
+        if db.query(User).filter_by(email=email).first():
+            _bad("email_taken", "An account with this email already exists. Log in instead.", 409)
+        first = db.query(User).count() == 0
+        user = User(email=email, password_hash=hashed)
+        db.add(user); db.flush()
+        if first:   # projects made before accounts existed belong to whoever set the app up: the first account
+            db.query(Project).filter(Project.owner_id.is_(None)).update({"owner_id": user.id}, synchronize_session=False)
+        return _start_session(db, user)
+
+@app.post("/api/auth/login")
+def login(body: Credentials):
+    email = accounts.normalize_email(body.email)
+    with Session() as db:
+        user = db.query(User).filter_by(email=email).first()
+        ok = accounts.verify_password(body.password, user.password_hash if user else accounts.DUMMY_HASH)
+        if not (user and ok):
+            time.sleep(1)   # slow down password guessing
+            _bad("bad_credentials", "That email and password don't match. Check them and try again.")
+        return _start_session(db, user)
+
+@app.get("/api/auth/me")
+def me():
+    with Session() as db:
+        u = db.get(User, current_user())
+        return {"id": u.id, "email": u.email}
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(request: Request):
+    with Session() as db:
+        db.query(AuthSession).filter_by(token_hash=accounts.token_hash(_bearer(request))).delete(synchronize_session=False)
+        db.commit()
+    return Response(status_code=204)
+
+# ---------- Projects ----------
 @app.post("/api/projects", status_code=201)
 def create_project(body: ProjectIn):
     with Session() as db:
-        p = Project(name=body.problem_statement[:60], **body.model_dump())
+        p = Project(name=body.problem_statement[:60], owner_id=current_user(), **body.model_dump())
         db.add(p); db.commit()
         return _summary(p)
 
 @app.get("/api/projects")
 def list_projects():
     with Session() as db:
-        return [_summary(p) for p in db.query(Project).order_by(Project.updated_at.desc())]
+        return [_summary(p) for p in db.query(Project).filter_by(owner_id=current_user()).order_by(Project.updated_at.desc())]
 
 @app.get("/api/projects/{pid}")
 def get_project(pid: int):

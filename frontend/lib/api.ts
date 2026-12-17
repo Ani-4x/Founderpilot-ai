@@ -27,19 +27,38 @@ export function setAccessKey(value: string | null) {
   try { if (value) localStorage.setItem(KEY, value); else localStorage.removeItem(KEY); } catch { /* private mode: asked again next visit */ }
 }
 
+// ---------- Account session (email + password login) ----------
+const SESSION = "founder-session";
+export const LOGIN_EVENT = "founder-login-required";
+export type Account = { id: number; email: string };
+export function getSessionToken(): string {
+  try { return localStorage.getItem(SESSION) ?? ""; } catch { return ""; }
+}
+export function setSessionToken(value: string | null) {
+  try { if (value) localStorage.setItem(SESSION, value); else localStorage.removeItem(SESSION); } catch { /* private mode: log in again next visit */ }
+}
+
 const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(API);
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   const key = typeof window === "undefined" ? "" : getAccessKey();
+  const session = typeof window === "undefined" ? "" : getSessionToken();
   try {
-    res = await fetch(API + path, { ...init, headers: { "Content-Type": "application/json", ...(key ? { "X-Access-Key": key } : {}) }, cache: "no-store" });
+    res = await fetch(API + path, { ...init, cache: "no-store", headers: { "Content-Type": "application/json",
+      ...(key ? { "X-Access-Key": key } : {}), ...(session ? { Authorization: `Bearer ${session}` } : {}) } });
   } catch {
     throw new ApiError(0, local
       ? `Cannot reach the backend at ${API}. Is uvicorn running?`
       : "Cannot reach the server. On free hosting it sleeps when idle and takes about a minute to wake up; please try again shortly.");
   }
   if (res.status === 401) {
+    let error = "";
+    try { error = (await res.json())?.detail?.error ?? ""; } catch { /* no body */ }
+    if (error === "login_required") {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(LOGIN_EVENT));
+      throw new ApiError(401, "Please log in to continue.");
+    }
     if (typeof window !== "undefined") window.dispatchEvent(new Event(ACCESS_EVENT));
     throw new ApiError(401, "This workspace is password protected. Enter the access password to continue.");
   }
@@ -55,6 +74,10 @@ const post = <T,>(path: string, body?: unknown) => req<T>(path, { method: "POST"
 
 export const api = {
   auth: () => req<{ ok: boolean; protected: boolean }>("/api/auth"),
+  signup: (email: string, password: string) => post<{ token: string; user: Account }>("/api/auth/signup", { email, password }),
+  login: (email: string, password: string) => post<{ token: string; user: Account }>("/api/auth/login", { email, password }),
+  me: () => req<Account>("/api/auth/me"),
+  logout: () => post<void>("/api/auth/logout"),
   checkLlm: () => req<Check>("/api/llm/check"),
   checkSearch: () => req<Check>("/api/tools/check"),
   projects: () => req<Project[]>("/api/projects"),
