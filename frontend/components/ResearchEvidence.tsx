@@ -2,6 +2,7 @@
 
 import type { Research } from "@/types";
 import { Badge, List, SourceLink } from "./ui";
+import { parseTime } from "@/lib/format";
 
 export function CompetitorMatrix({ items }: { items: Research[] }) {
   const rows = items.flatMap(item => item.competitors.map((competitor, i) => ({ item, competitor, i })));
@@ -24,7 +25,7 @@ export function EvidenceCards({ items }: { items: Research[] }) {
   return <ul className="space-y-3">{claims.map(({ claim, item, i }) => {
     const verified = claim.status === "source_supported";
     return <li key={`${item.idea_id}-${i}`} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-      <Badge tone={verified ? "green" : "amber"} dot>{verified ? "Source-supported" : "Hypothesis"}</Badge>
+      <Badge tone={verified ? "green" : "amber"} dot>{verified ? "Checked ✓" : "Not confirmed"}</Badge>
       <p className="mt-2 text-sm">{claim.claim}</p>
       {verified && claim.quote && <blockquote className="mt-2 border-l border-indigo-200 pl-3 text-sm text-slate-600">“{claim.quote}”</blockquote>}
       <div className="mt-2"><SourceLink url={claim.source_url} /></div>
@@ -37,7 +38,7 @@ export function Sources({ items }: { items: Research[] }) {
   if (!sources.length) return <p className="text-sm text-slate-500">No sources were recorded.</p>;
   return <div className="space-y-3">{sources.map(({ source: s, item, i }) => <details key={`${item.idea_id}-${i}`} className="rounded-xl border border-slate-200 p-3">
     <summary className="text-sm"><span className="mr-2 break-all">{s.title || s.url}</span><Badge tone={s.verification_status === "fetched_verified" ? "green" : s.verification_status === "failed" ? "red" : "slate"}>{s.verification_status.replace(/_/g, " ")}</Badge></summary>
-    <div className="mt-3 space-y-2 text-sm text-slate-600"><SourceLink url={s.url} /><p>Retrieved {new Date(s.retrieved_at).toLocaleString()}</p>
+    <div className="mt-3 space-y-2 text-sm text-slate-600"><SourceLink url={s.url} /><p>Retrieved {parseTime(s.retrieved_at).toLocaleString()}</p>
       {s.extracted_evidence && <p>{s.extracted_evidence}</p>}{s.error && <p>{s.error}</p>}</div>
   </details>)}</div>;
 }

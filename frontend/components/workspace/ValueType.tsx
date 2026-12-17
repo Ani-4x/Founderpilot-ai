@@ -4,12 +4,12 @@ import type { Idea, ValueType } from "@/types";
 import { Panel } from "./parts";
 
 export const VALUE_TYPES: Record<ValueType, { label: string; short: string; blurb: string }> = {
-  painkiller: { label: "Painkiller", short: "Pain-driven", blurb: "Solves an existing problem: saves time or money, removes frustration, or meets an urgent need." },
-  desire: { label: "Desire-driven", short: "Desire-driven", blurb: "Delivers enjoyment, status, aspiration, convenience or a better lifestyle." },
-  hybrid: { label: "Hybrid", short: "Hybrid", blurb: "Solves a real problem and also delivers enjoyment or aspiration." },
+  painkiller: { label: "Painkiller", short: "Pain-driven", blurb: "Fixes a real problem people already have: it saves time or money, or removes a headache." },
+  desire: { label: "Desire-driven", short: "Desire-driven", blurb: "Something people want rather than need: it is fun, convenient, or makes them look or feel good." },
+  hybrid: { label: "Hybrid", short: "Hybrid", blurb: "Both: it fixes a real problem and is also something people enjoy or want." },
 };
 
-const NECESSITY: Record<string, string> = { essential: "Essential", important: "Important, not urgent", discretionary: "Discretionary" };
+const NECESSITY: Record<string, string> = { essential: "Essential", important: "Important, not urgent", discretionary: "Nice to have" };
 
 export function ValueTag({ type, pending = false }: { type?: ValueType | null; pending?: boolean }) {
   if (!type) return pending ? <span className="value-tag" data-type="pending">Classifying…</span> : null;

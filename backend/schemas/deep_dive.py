@@ -49,12 +49,13 @@ class XFact(BaseModel):
 
 class XQA(BaseModel):
     question: str
+    short_answer: str = ""
     answer: str
     highlights: list[str] = Field(default_factory=list)
     facts: list[XFact] = Field(default_factory=list)
     confidence: Literal["high", "medium", "low"] = "medium"
 
-    @field_validator("question", "answer", mode="before")
+    @field_validator("question", "answer", "short_answer", mode="before")
     @classmethod
     def as_text(cls, v):
         return _text(v)

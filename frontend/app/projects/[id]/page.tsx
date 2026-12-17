@@ -7,7 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Briefcase, CalendarDays, Check, ChevronRight, Clock, Coins, Flag, Loader2, MapPin, RotateCcw, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { stageInfo } from "@/lib/stages";
-import { money, projectSubtitle, projectTitle } from "@/lib/format";
+import { money, parseTime, projectSubtitle, projectTitle } from "@/lib/format";
 import type { Idea, Project, Research } from "@/types";
 import { Badge, Button, ErrorBox, Spinner } from "@/components/ui";
 import ValidationPanel from "@/components/ValidationPanel";
@@ -201,7 +201,7 @@ function ProjectWorkspace({ id }: { id: number }) {
         {!!meta.length && <div className="ws-meta">{meta.map(([Icon, label]) => <span key={label}><Icon size={17} strokeWidth={1.6} />{label}</span>)}</div>}
       </div>
       <div className="ws-header-side">
-        <span className="ws-pill"><Clock size={15} />Updated {new Date(p.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+        <span className="ws-pill"><Clock size={15} />Updated {parseTime(p.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
         <Badge tone={info.tone} dot>{info.label}</Badge>
       </div>
     </header>

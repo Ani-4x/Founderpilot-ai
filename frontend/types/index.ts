@@ -23,7 +23,7 @@ export type DiveSection = "questions" | "competitors" | "customers" | "market";
 export type FactStatus = "verified" | "estimate" | "interpretation" | "unavailable";
 export interface Fact { label: string; value: string; status: FactStatus; quote?: string; source_url?: string }
 export interface SourceRef { url: string; title: string }
-export interface QA { question: string; answer: string; highlights: string[]; facts: Fact[]; sources: SourceRef[]; confidence: "high" | "medium" | "low" }
+export interface QA { question: string; short_answer?: string; answer: string; highlights: string[]; facts: Fact[]; sources: SourceRef[]; confidence: "high" | "medium" | "low" }
 interface DiveBase { questions: QA[]; sources: SourceRef[]; searches: string[]; failures: string[]; generated_at: string; duration_seconds: number }
 export interface CompetitorProfile { name: string; website?: string | null; summary: string; pricing: Fact[]; company: Fact[]; product: Fact[]; features: string[]; positioning: Fact[]; sources: SourceRef[] }
 export interface CompetitorDive extends DiveBase { competitors: CompetitorProfile[] }

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Inter, Source_Serif_4 } from "next/font/google";
 import AppSidebar from "@/components/AppSidebar";
 import AccessGate from "@/components/AccessGate";
+import Toaster from "@/components/Toaster";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", display: "swap", weight: ["400", "600", "700"] });
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <footer className="site-footer"><span>FounderPilot AI · Venture research studio</span><span>Built for founders who want evidence before they build.</span></footer>
         </div>
       </div>
+      <Toaster />
       <AccessGate />
     </body>
   </html>;

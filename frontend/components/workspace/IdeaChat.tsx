@@ -1,28 +1,29 @@
 "use client";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Loader2, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ChatMessage, ChatView, Idea } from "@/types";
 import { Panel, host, safeHref } from "./parts";
+import { Plain } from "@/components/Term";
 
 const BASIS: Record<string, [string, string]> = {
   research: ["Based on this idea's research", "tag-ok"], estimate: ["Estimate · check the assumptions", "tag-warn"], general: ["General guidance", "tag-muted"],
 };
 
 /** Renders **bold** inside a line as React nodes; never injects HTML. */
-function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>);
+function inline(text: string, seen: Set<string>): ReactNode {
+  return <Plain text={text} seen={seen} />;
 }
 
 /** Paragraphs and "- " / "1. " lists: the only formatting the advisor is asked to use. */
 export function Rich({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
+  const seen = new Set<string>();   // explain each jargon term once per answer
   let list: { ordered: boolean; items: string[] } | null = null;
   const flush = () => {
     if (!list) return;
     const Tag = list.ordered ? "ol" : "ul";
-    blocks.push(<Tag key={blocks.length} className={list.ordered ? "chat-ol" : "chat-ul"}>{list.items.map((item, i) => <li key={i}>{inline(item)}</li>)}</Tag>);
+    blocks.push(<Tag key={blocks.length} className={list.ordered ? "chat-ol" : "chat-ul"}>{list.items.map((item, i) => <li key={i}>{inline(item, seen)}</li>)}</Tag>);
     list = null;
   };
   for (const raw of text.split("\n")) {
@@ -35,7 +36,7 @@ export function Rich({ text }: { text: string }) {
       list.items.push((bullet ?? numbered)![1]);
     } else {
       flush();
-      if (line) blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ""))}</p>);
+      if (line) blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ""), seen)}</p>);
     }
   }
   flush();

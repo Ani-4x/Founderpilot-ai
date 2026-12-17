@@ -1,4 +1,5 @@
 import { Loader2, AlertTriangle } from "lucide-react";
+import { Plain } from "./Term";
 import type { ReactNode, ButtonHTMLAttributes, ComponentType } from "react";
 
 type Icon = ComponentType<{ className?: string }>;
@@ -47,7 +48,7 @@ export const Spinner = ({ label }: { label: string }) =>
 
 export const List = ({ items, tone = "slate" }: { items: string[]; tone?: Tone }) => items.length ?
   <ul className="space-y-1.5 text-sm text-slate-700">{items.map((x, i) => (
-    <li key={i} className="flex gap-2.5"><span className={`mt-[0.5rem] h-1.5 w-1.5 shrink-0 rounded-full ${TONES[tone].dot}`} /><span>{x}</span></li>))}</ul>
+    <li key={i} className="flex gap-2.5"><span className={`mt-[0.5rem] h-1.5 w-1.5 shrink-0 rounded-full ${TONES[tone].dot}`} /><span><Plain text={x} /></span></li>))}</ul>
   : <p className="empty-note">None listed</p>;
 
 export const H = ({ children }: { children: ReactNode }) =>

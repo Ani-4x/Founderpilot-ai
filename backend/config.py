@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     llm_provider: str = "groq"
     groq_api_key: str = ""
     groq_model: str = ""
+    groq_fallback_models: str = ""            # comma-separated backups, used when GROQ_MODEL's daily limit runs out
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = ""
     search_providers: str = "tavily,serper"   # tried in order; unconfigured ones are skipped

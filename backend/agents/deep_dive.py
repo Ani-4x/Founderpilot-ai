@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from backend import llm
 from backend.tools import search, safe_fetch
 from backend.agents.research import quote_in_text
+from backend.agents.plain import PLAIN
 from backend.schemas.deep_dive import (XFact, XQA, XQuestions, XQueries, XNames, XCompetitorProfile, XCustomers, XMarket, XNumber)
 
 Report = Callable[[str], None]
@@ -20,9 +21,12 @@ FACT_RULE = ("Each fact is {label, value, kind, quote, source_url}. kind='fact' 
              "passage (15+ characters) into quote and that source's url into source_url. kind='estimate' for your own reasoned "
              "numbers (explain the basis in value). kind='interpretation' for judgements. Never invent prices, employee counts, "
              "funding, revenue, founding dates or user numbers: if a source does not state it, leave it out.")
-QA_RULE = ("Each question is {question, answer, highlights:[up to 3 short key findings], facts:[...], confidence:'high'|'medium'|'low'}. "
-           "Answers: 2-4 plain-language sentences that answer directly, specific to this idea, no jargon or filler, and may use **bold** "
-           "for the single most important finding. Confidence reflects how much of the answer rests on sources.")
+QA_RULE = ("Each question is {question, short_answer, answer, highlights:[up to 3 short key points], facts:[...], confidence:'high'|'medium'|'low'}. "
+           "question: a simple question a founder would really ask, in everyday words. "
+           "short_answer: ONE sentence of at most 20 words giving the bottom line, e.g. 'Yes, but only small cafés seem to want this.' "
+           "answer: 2-4 short sentences that explain the short answer, specific to this idea, and may use **bold** for the single most "
+           "important finding. highlights: the key points as short phrases. Fact labels are plain words (e.g. 'Monthly price', not "
+           "'pricing_model'). Confidence reflects how much of the answer rests on sources. " + PLAIN)
 
 # ---------- LLM helper ----------
 
@@ -161,7 +165,7 @@ def settle_qa(qa: XQA, ev: Evidence) -> dict:
     facts = [x for x in (settle(f, ev) for f in qa.facts) if x and x["status"] != "unavailable"]
     cited = list(dict.fromkeys(f["source_url"] for f in facts if f.get("source_url")))
     confidence = qa.confidence if any(f["status"] == "verified" for f in facts) else ("low" if qa.confidence == "low" else "medium" if qa.confidence == "high" else qa.confidence)
-    return {"question": qa.question.strip(), "answer": qa.answer.strip(), "highlights": [h.strip() for h in qa.highlights if h.strip()][:3],
+    return {"question": qa.question.strip(), "short_answer": qa.short_answer.strip(), "answer": qa.answer.strip(), "highlights": [h.strip() for h in qa.highlights if h.strip()][:3],
             "facts": facts, "sources": [{"url": u, "title": ev.titles.get(u, u)} for u in cited], "confidence": confidence}
 
 # ---------- Section: key questions (from the existing research, no new searching) ----------
@@ -209,7 +213,8 @@ PROFILE_SYS = (
     "to pay and price sensitivity), employees, founded, ownership (venture-backed or bootstrapped), funding, growth (how they grew, only if "
     "documented), pain_point, solution, features[] (short strings), limitations[], complaints[] (from genuine reviews only), headline (the main "
     "landing-page message, quoted), value_proposition, differentiators[], emotional_targets (emotions, problems or aspirations their messaging "
-    "targets), why_choose (why a customer would pick them). Every field except summary and features is a fact object. " + FACT_RULE + " " + DATA_RULE)
+    "targets), why_choose (why a customer would pick them). Every field except summary and features is a fact object. summary says in one "
+    "plain sentence what they sell and to whom. " + FACT_RULE + " " + PLAIN + " " + DATA_RULE)
 SYNTH_SYS = ("You compare competitor profiles to find the founder's opportunity. Output ONLY JSON: {\"questions\":[...]} answering exactly these, "
              "in order: 'What are competitors doing well?', 'What are customers paying for today?', 'What are competitors failing to address?', "
              "'Where are the gaps in the market?', 'How could you differentiate?', 'What can you learn from them?'. Ground answers in the "
@@ -241,15 +246,15 @@ def _profile(name: str, website: str | None, ctx: dict, report: Report, n: int, 
     profile = {
         "name": name, "website": website, "summary": p.summary.strip(),
         "pricing": [x for x in [one("pricing_model", "Business model"), *(prices or [{"label": "Price", "value": "", "status": "unavailable"}]),
-                                one("how_they_charge", "How they charge"), one("payment_stage", "When they ask for payment"),
-                                one("pricing_public", "Is pricing public?"), one("willingness_signal", "What it says about willingness to pay")] if x],
-        "company": [x for x in [one("employees", "Employees"), one("founded", "Founded"), one("ownership", "Backing"),
+                                one("how_they_charge", "How they charge"), one("payment_stage", "When customers start paying"),
+                                one("pricing_public", "Are prices shown publicly?"), one("willingness_signal", "What their prices tell us")] if x],
+        "company": [x for x in [one("employees", "Employees"), one("founded", "Founded"), one("ownership", "Who funds them"),
                                 one("funding", "Funding raised"), one("growth", "How they grew")] if x],
-        "product": [x for x in [one("pain_point", "Pain point addressed"), one("solution", "How they solve it"),
-                                *many("limitations", "Limitation"), *many("complaints", "Customer complaint")] if x],
+        "product": [x for x in [one("pain_point", "Problem they solve"), one("solution", "How they solve it"),
+                                *many("limitations", "Weak spot"), *many("complaints", "Customer complaint")] if x],
         "features": [f.strip() for f in p.features if f.strip()][:8],
-        "positioning": [x for x in [one("headline", "Landing-page message"), one("value_proposition", "Value proposition"),
-                                    *many("differentiators", "Differentiator"), one("emotional_targets", "What their messaging targets"),
+        "positioning": [x for x in [one("headline", "Main headline on their website"), one("value_proposition", "What they promise customers"),
+                                    *many("differentiators", "What makes them different"), one("emotional_targets", "Feelings their marketing appeals to"),
                                     one("why_choose", "Why customers choose them")] if x],
         "sources": ev.sources(),
     }

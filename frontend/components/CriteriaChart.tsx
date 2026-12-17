@@ -19,12 +19,12 @@ export default function CriteriaChart({ view }: { view: ValidationView }) {
   const result = current && assessment?.criteria[current.key];
   return <section className="criteria-dashboard">
     <Card>
-      <SectionTitle icon={BarChart3} title="Criteria comparison">Explore the original assessments on a common five-point scale.</SectionTitle>
+      <SectionTitle icon={BarChart3} title="How the ideas score">Each idea is scored from 1 (weak) to 5 (strong) on the same six questions.</SectionTitle>
       <div className="chart-controls">
         <label>Solution<select className="field" value={filter} onChange={event => { setFilter(event.target.value); setPicked(null); setHover(null); }}>
           <option value="all">All solutions</option>{view.assessments.map(item => <option key={item.idea_id} value={item.idea_id}>{item.title}</option>)}
         </select></label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={evidenceOnly} onChange={event => { setEvidenceOnly(event.target.checked); setPicked(null); setHover(null); }} /> Evidence-backed only</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={evidenceOnly} onChange={event => { setEvidenceOnly(event.target.checked); setPicked(null); setHover(null); }} /> Only scores backed by a source</label>
       </div>
       <ul className="chart-legend">{assessments.map(item => <li key={item.idea_id}><i style={{ background: palette[view.assessments.indexOf(item) % palette.length] }} />{item.title}</li>)}</ul>
       {!!criteria.length ? <div className="criteria-chart" role="group" aria-label="Original comparison scores">
@@ -49,7 +49,7 @@ export default function CriteriaChart({ view }: { view: ValidationView }) {
       {current && assessment && result ? <div className="stage-enter space-y-2" key={`${current.id}-${current.key}`}>
         <h3 className="font-semibold">{assessment.title}</h3><p className="text-sm text-slate-600">{view.criteria_labels[current.key]}</p>
         <strong className="block text-3xl">{result.score}<span className="text-base text-slate-500"> / 5</span></strong>
-        <Badge tone={result.evidence_backed ? "green" : "amber"}>{result.evidence_backed ? "Evidence-backed" : "AI assessment"}</Badge>
+        <Badge tone={result.evidence_backed ? "green" : "amber"}>{result.evidence_backed ? "Backed by a source" : "AI's judgement"}</Badge>
         <p className="text-sm">{result.explanation}</p>
         {result.source_urls.map(url => <div key={url}><SourceLink url={url} /></div>)}
       </div> : <p className="text-sm text-slate-600">Hover or focus a bar to inspect the score. Select a bar to keep its explanation open.</p>}

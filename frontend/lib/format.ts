@@ -24,13 +24,19 @@ export function money(amount: number, currency: string) {
 }
 
 /** "3 hours ago", "2 days ago"; falls back to a date after a month. */
+/** Parse a server timestamp. The server sends UTC; a time with no timezone is treated as UTC, not local time. */
+export function parseTime(iso: string): Date {
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso.trim());
+  return new Date(hasZone ? iso : `${iso.trim().replace(" ", "T")}Z`);
+}
+
 export function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
+  const then = parseTime(iso).getTime();
   if (!Number.isFinite(then)) return "";
   const seconds = Math.round((then - Date.now()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
   const units: [Intl.RelativeTimeFormatUnit, number][] = [["day", 86400], ["hour", 3600], ["minute", 60]];
-  if (Math.abs(seconds) > 30 * 86400) return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+  if (Math.abs(seconds) > 30 * 86400) return parseTime(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
   for (const [unit, size] of units) if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit);
   return "just now";
 }

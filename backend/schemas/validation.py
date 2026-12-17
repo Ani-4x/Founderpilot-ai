@@ -1,9 +1,9 @@
 from pydantic import BaseModel, Field, model_validator
 
 CRITERIA = ["problem_severity", "demand_evidence", "feasibility", "budget_fit", "differentiation", "time_to_mvp"]
-LABELS = {"problem_severity": "Customer problem severity", "demand_evidence": "Evidence of demand",
-          "feasibility": "Development feasibility", "budget_fit": "Budget compatibility",
-          "differentiation": "Competitive differentiation", "time_to_mvp": "Time to MVP"}
+LABELS = {"problem_severity": "How painful the problem is", "demand_evidence": "Proof people want it",
+          "feasibility": "How easy it is to build", "budget_fit": "Fits your budget",
+          "differentiation": "How it stands out", "time_to_mvp": "Time to a first version"}
 
 class Criterion(BaseModel):
     score: int = Field(ge=1, le=5)

@@ -5,12 +5,13 @@ import { api } from "@/lib/api";
 import type { ChatMessage, Fact, QA, SourceRef } from "@/types";
 import { host, safeHref } from "@/components/workspace/parts";
 import { Answer, Rich } from "@/components/workspace/IdeaChat";
+import { Plain } from "@/components/Term";
 
 export const FACT_STATUS: Record<Fact["status"], [string, string, string]> = {
-  verified: ["Verified", "tag-ok", "Quoted from a page we retrieved"],
-  estimate: ["Estimate", "tag-warn", "A reasoned estimate, not a sourced figure"],
-  interpretation: ["AI interpretation", "tag-hyp", "The AI's reading of the sources, not a quoted fact"],
-  unavailable: ["Not found", "tag-muted", "No retrieved source states this"],
+  verified: ["Checked ✓", "tag-ok", "We found this exact wording on a web page we read"],
+  estimate: ["Best guess", "tag-warn", "An estimate worked out by the AI, not a number from a source"],
+  interpretation: ["AI's opinion", "tag-hyp", "The AI's reading of the sources, not a quoted fact"],
+  unavailable: ["Not found", "tag-muted", "None of the pages we read mention this"],
 };
 
 export function SourceLink({ url, children }: { url?: string; children?: React.ReactNode }) {
@@ -23,9 +24,9 @@ export function FactRow({ f }: { f: Fact }) {
   return <div className="fact-row" data-status={f.status}>
     <dt>{f.label}</dt>
     <dd>
-      <span className="fact-value">{f.status === "unavailable" ? "Not found in the sources we checked" : f.value}</span>
+      <span className="fact-value">{f.status === "unavailable" ? "Not found in the pages we read" : <Plain text={f.value} />}</span>
       <span className="fact-meta"><span className={`tag ${cls}`} title={hint}>{label}</span><SourceLink url={f.source_url} /></span>
-      {f.quote && <q className="fact-quote">{f.quote}</q>}
+      {f.quote && <q className="fact-quote" title="The exact words on the source page">{f.quote}</q>}
     </dd>
   </div>;
 }
@@ -44,7 +45,7 @@ export function Sources({ items, label = "Sources" }: { items: SourceRef[]; labe
   </div>;
 }
 
-const CONF: Record<QA["confidence"], string> = { high: "Well supported", medium: "Partly supported", low: "Mostly unsupported" };
+const CONF: Record<QA["confidence"], string> = { high: "Strong evidence", medium: "Some evidence", low: "Little evidence" };
 
 function FollowUp({ projectId, ideaId, question }: { projectId: number; ideaId: number; question: string }) {
   const [text, setText] = useState("");
@@ -78,6 +79,20 @@ function FollowUp({ projectId, ideaId, question }: { projectId: number; ideaId: 
   </div>;
 }
 
+/** One answer, easiest part first: the bottom line, the key points, the explanation, then the evidence on request. */
+function QABody({ q }: { q: QA }) {
+  const short = q.short_answer?.trim();
+  const points = !!q.highlights.length && <div className="qa-part"><h4 className="qa-sub">Key points</h4>
+    <ul className="chat-highlights">{q.highlights.map((h, n) => <li key={n}><Plain text={h} /></li>)}</ul></div>;
+  const details = <div className="qa-part">{short && <h4 className="qa-sub">The details</h4>}<Rich text={q.answer} /></div>;
+  return <>
+    {short && <p className="qa-short"><span className="qa-short-tag">In short</span><span><Plain text={short} /></span></p>}
+    {short ? <>{points}{details}</> : <>{details}{points}</>}
+    {!!q.facts.length && <details className="qa-evidence"><summary>Show the evidence ({q.facts.length} {q.facts.length === 1 ? "fact" : "facts"})</summary>
+      <dl className="fact-list">{q.facts.map((f, n) => <FactRow key={n} f={f} />)}</dl></details>}
+  </>;
+}
+
 /** "People also ask"-style questions: collapsed by default, each opening to a direct answer, evidence and a follow-up box. */
 export function QAList({ items, projectId, ideaId, openFirst = true }: { items: QA[]; projectId: number; ideaId: number; openFirst?: boolean }) {
   const [open, setOpen] = useState<number | null>(openFirst && items.length ? 0 : null);
@@ -90,10 +105,8 @@ export function QAList({ items, projectId, ideaId, openFirst = true }: { items: 
         <span>{q.question}</span><span className="qa-conf" data-level={q.confidence} title={CONF[q.confidence]} /><ChevronDown size={18} />
       </button></h3>
       {expanded && <div id={`${base}-${i}`} className="qa-body">
-        <Rich text={q.answer} />
-        {!!q.highlights.length && <ul className="chat-highlights" aria-label="Key findings">{q.highlights.map((h, n) => <li key={n}>{h}</li>)}</ul>}
-        {!!q.facts.length && <dl className="fact-list">{q.facts.map((f, n) => <FactRow key={n} f={f} />)}</dl>}
-        <div className="qa-foot"><span className="qa-conf-label" data-level={q.confidence}>{CONF[q.confidence]}</span><Sources items={q.sources} /></div>
+        <QABody q={q} />
+        <div className="qa-foot"><span className="qa-conf-label" data-level={q.confidence}>How sure: {CONF[q.confidence]}</span><Sources items={q.sources} /></div>
         <FollowUp projectId={projectId} ideaId={ideaId} question={q.question} />
       </div>}
     </div>;

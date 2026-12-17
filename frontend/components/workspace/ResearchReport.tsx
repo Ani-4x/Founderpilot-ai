@@ -51,9 +51,9 @@ export default function ResearchReport({ projectId, ideas, research }: { project
     <div className="ws-col">
       <ReportHero kicker={`Research report${idea?.value_type ? ` · ${VALUE_TYPES[idea.value_type].label}` : ""}`} title={r.idea_title} description={idea?.description} badge="Shortlisted" />
       <div className="metric-row">
-        <div className="metric"><Building2 size={20} strokeWidth={1.6} /><div><b>{r.competitors.length}</b><span>Verified competitors</span></div></div>
-        <div className="metric"><BarChart3 size={20} strokeWidth={1.6} /><div><b>{supported}/{r.claims.length}</b><span>Claims supported by a source</span></div></div>
-        <div className="metric"><FileText size={20} strokeWidth={1.6} /><div><b>{verified}/{r.sources.length}</b><span>Pages fetched &amp; verified</span></div></div>
+        <div className="metric"><Building2 size={20} strokeWidth={1.6} /><div><b>{r.competitors.length}</b><span>Competitors found</span></div></div>
+        <div className="metric"><BarChart3 size={20} strokeWidth={1.6} /><div><b>{supported}/{r.claims.length}</b><span>Facts we could check</span></div></div>
+        <div className="metric"><FileText size={20} strokeWidth={1.6} /><div><b>{verified}/{r.sources.length}</b><span>Web pages read</span></div></div>
         <div className="metric"><Clock size={20} strokeWidth={1.6} /><div><b>{Math.round(r.duration_seconds)}s</b><span>{r.iterations} search round{r.iterations === 1 ? "" : "s"}</span></div></div>
       </div>
 
@@ -95,7 +95,7 @@ function Evidence({ r }: { r: Research }) {
           const ok = c.status === "source_supported"; const href = safeHref(c.source_url);
           return <li key={i} className="claim">
             <div className="claim-head">
-              <span className={`tag ${ok ? "tag-ok" : "tag-hyp"}`}>{ok ? <CheckCircle2 size={13} /> : <FlaskConical size={13} />}{ok ? "Source-supported" : "Hypothesis"}</span>
+              <span className={`tag ${ok ? "tag-ok" : "tag-hyp"}`}>{ok ? <CheckCircle2 size={13} /> : <FlaskConical size={13} />}{ok ? "Checked ✓" : "Not confirmed"}</span>
               {href && <a className="claim-src" href={href} target="_blank" rel="noopener noreferrer">{host(c.source_url)}</a>}
             </div>
             <p className="claim-text">{c.claim}</p>

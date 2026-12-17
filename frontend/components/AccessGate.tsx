@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, PenLine } from "lucide-react";
+import { KeyRound, Loader2 } from "lucide-react";
+import BrandMark from "@/components/BrandMark";
 import { ACCESS_EVENT, ApiError, api, setAccessKey } from "@/lib/api";
 
 /** Password screen for hosted deployments. Shown when the backend has ACCESS_PASSWORD set and this browser lacks it. */
@@ -44,7 +45,7 @@ export default function AccessGate() {
 
   return <div className="access-gate" role="dialog" aria-modal="true" aria-labelledby="access-title">
     <form className="access-card" onSubmit={unlock}>
-      <span className="brand-row access-brand"><PenLine size={22} strokeWidth={1.6} />FounderPilot<span className="brand-ai">AI</span></span>
+      <span className="brand-row access-brand"><BrandMark size={26} />FounderPilot<span className="brand-ai">AI</span></span>
       <h1 id="access-title"><KeyRound size={20} />Enter the access password</h1>
       <p>This workspace is private. Ask its owner for the password.</p>
       <label htmlFor="access-password" className="sr-only">Access password</label>

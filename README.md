@@ -122,8 +122,9 @@ Groq free tier:
 LLM_PROVIDER=groq
 GROQ_API_KEY=your_key
 GROQ_MODEL=openai/gpt-oss-20b
+GROQ_FALLBACK_MODELS=openai/gpt-oss-120b,qwen/qwen3.8-27b
 ```
-Groq retires models regularly, and older names such as `llama-3.1-8b-instant` can return 404. If the System check says the model is not found, it lists the models your key can use; copy one into `GROQ_MODEL` and restart. Rate limits are handled by waiting for the time Groq asks for, up to a cap.
+Groq retires models regularly, and older names such as `llama-3.1-8b-instant` can return 404. If the System check says the model is not found, it lists the models your key can use; copy one into `GROQ_MODEL` and restart. A per-minute rate limit is handled by waiting for the time Groq asks for, up to a cap. The free tier also caps tokens per day for each model; when `GROQ_MODEL` runs out, the app moves on to the models in `GROQ_FALLBACK_MODELS` (each has its own daily budget) and comes back to the main model once Groq says it has room again. If every model is out, the app stops at once with a message saying when to try again.
 
 Ollama (local): `LLM_PROVIDER=ollama` and `OLLAMA_MODEL=<model you pulled>`.
 

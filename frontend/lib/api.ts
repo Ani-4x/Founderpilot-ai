@@ -10,7 +10,8 @@ function explain(detail: unknown): string {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map((e: { loc?: (string | number)[]; msg?: string }) => `${(e.loc ?? []).slice(1).join(".")}: ${e.msg}`).join("; ");
   if (detail && typeof detail === "object") {
-    const d = detail as { detail?: string; error?: string };
+    const d = detail as { detail?: string; error?: string; message?: string };
+    if (d.message) return d.message;
     return d.detail ? `${d.error ?? "error"}: ${d.detail}` : d.error ?? JSON.stringify(detail);
   }
   return "Unknown error";
@@ -47,6 +48,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     try { body = await res.json(); } catch { /* non-JSON error */ }
     throw new ApiError(res.status, explain(body.detail ?? `HTTP ${res.status}`));
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 const post = <T,>(path: string, body?: unknown) => req<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
@@ -58,6 +60,7 @@ export const api = {
   projects: () => req<Project[]>("/api/projects"),
   project: (id: number) => req<Project>(`/api/projects/${id}`),
   create: (b: unknown) => post<Project>("/api/projects", b),
+  deleteProject: (id: number) => req<void>(`/api/projects/${id}`, { method: "DELETE" }),
   start: (id: number) => post<Project>(`/api/projects/${id}/start`),
   ideas: (id: number) => req<Idea[]>(`/api/projects/${id}/ideas`),
   refreshIdeas: (id: number, guidance: string) => post<Idea[]>(`/api/projects/${id}/ideas/refresh`, { guidance }),

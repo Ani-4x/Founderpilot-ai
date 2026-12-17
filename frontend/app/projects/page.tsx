@@ -7,6 +7,8 @@ import type { Project } from "@/types";
 import { Badge, Button, ErrorBox, PageHeader, SectionNav } from "@/components/ui";
 import { stageInfo, stepIndex, STEPS } from "@/lib/stages";
 import { projectTitle, relativeTime } from "@/lib/format";
+import { PROJECTS_CHANGED } from "@/lib/projectActions";
+import HoldDelete from "@/components/HoldDelete";
 
 const RUNNING = ["running_ideation", "running_research", "planning"];
 const FAILED = ["research_failed", "planning_failed"];
@@ -33,6 +35,13 @@ export default function Projects() {
     const timer = setInterval(() => api.projects().then(setList).catch(() => undefined), 5000);
     return () => clearInterval(timer);
   }, [anyRunning]);
+  // Deleted from the sidebar: reload so the list and counts stay right.
+  useEffect(() => {
+    const changed = () => api.projects().then(setList).catch(() => undefined);
+    window.addEventListener(PROJECTS_CHANGED, changed);
+    return () => window.removeEventListener(PROJECTS_CHANGED, changed);
+  }, []);
+  const removed = (p: Project) => setList(l => l?.filter(x => x.id !== p.id) ?? l);
 
   const count = (f: Filter) => list?.filter(p => matches(p, f)).length ?? 0;
   const shown = list?.filter(p => matches(p, filter)) ?? [];
@@ -72,7 +81,7 @@ export default function Projects() {
           {shown.map(p => {
             const s = stageInfo(p.workflow_status), done = Math.min(stepIndex(p.workflow_status), STEPS.length);
             const attention = FAILED.includes(p.workflow_status) ? "failed" : WAITING.includes(p.workflow_status) && p.workflow_status !== "created";
-            return <Link key={p.id} href={`/projects/${p.id}`} className="project-card" data-attention={attention}>
+            return <div key={p.id} className="project-card-row"><Link href={`/projects/${p.id}`} className="project-card" data-attention={attention}>
               <div className="min-w-0">
                 <h2>{projectTitle(p)}</h2>
                 <div className="project-meta">
@@ -83,7 +92,9 @@ export default function Projects() {
                 </div>
               </div>
               <span className="project-next">{NEXT[p.workflow_status] ?? "Open"}<ArrowRight size={16} /></span>
-            </Link>;
+            </Link>
+            <HoldDelete project={p} className="project-delete" size={17} onDeleted={() => removed(p)}
+              disabled={RUNNING.includes(p.workflow_status)} disabledReason="Wait for the AI step to finish before deleting" /></div>;
           })}
           {!shown.length && <p className="empty-note">No projects match this filter.</p>}
         </div>

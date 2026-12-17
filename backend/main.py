@@ -106,6 +106,31 @@ def get_project(pid: int):
                 "geography": p.geography, "budget": p.budget, "currency": p.currency,
                 "timeline": p.timeline, "team_size": p.team_size}
 
+BUSY = ("running_ideation", "running_research", "planning")
+
+@app.delete("/api/projects/{pid}", status_code=204)
+def delete_project(pid: int):
+    """Delete a project and everything made for it: ideas, chats, research, deep dives, decisions and the workflow state."""
+    with Session() as db:
+        p = _p(db, pid)
+        idea_ids = [i for (i,) in db.query(Idea.id).filter_by(project_id=pid)]
+        dives_running = any((iid, s) in _dive_running for iid in idea_ids for s in SECTIONS)
+        # A background step still writing into this project would fail or recreate rows; wait for it to finish.
+        if p.workflow_status in BUSY or pid in _refreshing or dives_running:
+            raise HTTPException(409, {"error": "project_busy",
+                                      "message": "An AI step is still running for this project. Wait for it to finish, then delete it."})
+        research_ids = [r for (r,) in db.query(Research.id).filter_by(project_id=pid)]
+        if research_ids:
+            db.query(SourceRow).filter(SourceRow.research_id.in_(research_ids)).delete(synchronize_session=False)
+        for model in (Research, IdeaMessage, DeepDive, Decision, StageOutput, Idea):
+            db.query(model).filter_by(project_id=pid).delete(synchronize_session=False)
+        db.delete(p)
+        db.commit()
+    try:
+        graph.checkpointer.delete_thread(thread_config(pid)["configurable"]["thread_id"])
+    except Exception:  # leftover workflow checkpoints are harmless; the project itself is gone
+        log.warning("could not delete workflow checkpoints for project %s", pid, exc_info=True)
+
 @app.post("/api/projects/{pid}/start", status_code=202)
 def start(pid: int):
     with Session() as db:
@@ -399,6 +424,8 @@ def get_research(pid: int):
 def llm_check():
     cfg = get_settings(); t = time.time()
     base = {"provider": cfg.llm_provider, "model": cfg.groq_model if cfg.llm_provider == "groq" else cfg.ollama_model}
+    if cfg.llm_provider == "groq":
+        base["fallback_models"] = llm.groq_models(cfg)[1:]
     try:
         out = llm.complete('Reply with exactly this JSON: {"ok": true}', "ping")
         return {**base, "ok": True, "latency_ms": int((time.time() - t) * 1000), "sample": out[:120]}

@@ -1,8 +1,26 @@
 from datetime import datetime, timezone
 from sqlalchemy import ForeignKey, String, Text, JSON, DateTime, Float, Integer, Boolean, create_engine, inspect, text
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker, validates
 
 def now(): return datetime.now(timezone.utc)
+
+class UTCDateTime(TypeDecorator):
+    """A timestamp that always comes back from the database as UTC with its timezone attached.
+    SQLite drops the offset, so without this the API would send '11:10:06' unlabelled and browsers would read it as local
+    time (5.5 hours off in India). Values are stored as UTC; naive values from older rows are UTC too."""
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(timezone.utc)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            value = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+        return value
 
 class Base(DeclarativeBase): pass
 
@@ -20,8 +38,8 @@ class Project(Base):
     technical_expertise: Mapped[str] = mapped_column(String(200))
     extra_context: Mapped[str] = mapped_column(Text, default="")
     workflow_status: Mapped[str] = mapped_column(String(50), default="created", index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now, onupdate=now)
     ideas = relationship("Idea", cascade="all, delete-orphan")
 
 class Idea(Base):
@@ -53,7 +71,7 @@ class IdeaMessage(Base):
     role: Mapped[str] = mapped_column(String(10))                          # user | assistant
     content: Mapped[str] = mapped_column(Text)
     extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)        # assistant: highlights, sources, follow-ups
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 class DeepDive(Base):
     """On-demand research section for one idea (questions | competitors | customers | market)."""
@@ -66,8 +84,8 @@ class DeepDive(Base):
     progress: Mapped[str] = mapped_column(String(300), default="")
     data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now, onupdate=now)
 
 class Decision(Base):
     __tablename__ = "decisions"
@@ -76,7 +94,7 @@ class Decision(Base):
     checkpoint: Mapped[str] = mapped_column(String(50))
     selected_option: Mapped[dict] = mapped_column(JSON)
     reasoning: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 class Research(Base):
     __tablename__ = "research"
@@ -84,7 +102,7 @@ class Research(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     idea_id: Mapped[int] = mapped_column(ForeignKey("ideas.id"), index=True)
     findings_json: Mapped[dict] = mapped_column(JSON)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now)
 
 class SourceRow(Base):
     __tablename__ = "sources"
@@ -93,7 +111,7 @@ class SourceRow(Base):
     title: Mapped[str] = mapped_column(String(400))
     url: Mapped[str] = mapped_column(Text)
     extracted_evidence: Mapped[str] = mapped_column(Text, default="")
-    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(UTCDateTime())
     verification_status: Mapped[str] = mapped_column(String(40))
 
 class StageOutput(Base):
@@ -103,7 +121,7 @@ class StageOutput(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     stage: Mapped[str] = mapped_column(String(30))
     data: Mapped[dict] = mapped_column(JSON)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=now, onupdate=now)
 
 # Columns added after the first release. create_all() makes new tables but never alters existing ones.
 _ADDED_COLUMNS = {"ideas": {"batch": "INTEGER NOT NULL DEFAULT 1", "value_type": "VARCHAR(12)", "value_profile": "JSON"}}

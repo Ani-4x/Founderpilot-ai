@@ -109,3 +109,37 @@ def test_existing_database_gains_new_columns():
     with factory() as db:
         from backend.models.db import Idea
         assert db.get(Idea, 1).batch == 1
+
+def test_delete_project_removes_it_and_everything_made_for_it(monkeypatch):
+    from backend import main
+    from backend.models.db import Idea, Project
+    pid = started_project(monkeypatch)
+    keep = client.post("/api/projects", json=BODY).json()["id"]
+    assert len(client.get(f"/api/projects/{pid}/ideas").json()) == 6
+    assert client.delete(f"/api/projects/{pid}").status_code == 204
+    assert client.get(f"/api/projects/{pid}").status_code == 404
+    assert client.delete(f"/api/projects/{pid}").status_code == 404
+    ids = [p["id"] for p in client.get("/api/projects").json()]
+    assert pid not in ids and keep in ids
+    with main.Session() as db:
+        assert db.query(Idea).filter_by(project_id=pid).count() == 0 and db.get(Project, keep)
+    assert main.graph.get_state(main.thread_config(pid)).values == {}   # workflow checkpoints are gone too
+
+def test_delete_refused_while_an_ai_step_runs(monkeypatch):
+    from backend import main
+    from backend.models.db import Project
+    pid = client.post("/api/projects", json=BODY).json()["id"]
+    with main.Session() as db:
+        db.get(Project, pid).workflow_status = "running_research"; db.commit()
+    r = client.delete(f"/api/projects/{pid}")
+    assert r.status_code == 409 and r.json()["detail"]["error"] == "project_busy"
+    assert client.get(f"/api/projects/{pid}").status_code == 200
+
+def test_times_are_sent_as_utc_so_browsers_show_the_right_age():
+    from datetime import datetime, timedelta, timezone
+    before = datetime.now(timezone.utc)
+    pid = client.post("/api/projects", json=BODY).json()["id"]
+    sent = next(p["updated_at"] for p in client.get("/api/projects").json() if p["id"] == pid)
+    when = datetime.fromisoformat(sent)
+    assert when.tzinfo is not None and when.utcoffset() == timedelta(0), sent   # e.g. '...+00:00', never a bare local-looking time
+    assert abs((when - before).total_seconds()) < 60                             # "just now", not hours off
