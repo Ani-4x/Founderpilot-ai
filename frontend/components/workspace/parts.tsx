@@ -29,6 +29,15 @@ export function ReportHero({ kicker, title, description, badge }: { kicker: stri
   </section>;
 }
 
+/** Landing-style heading at the top of each workflow step: highlighter kicker, a headline whose last words are set in the italic accent face. */
+export function StageIntro({ kicker, title, accent, note }: { kicker: string; title: string; accent: string; note?: ReactNode }) {
+  return <header className="stage-intro">
+    <p className="launch-kicker"><span />{kicker}</p>
+    <h2>{title} <span className="accent-word">{accent}</span></h2>
+    {note && <p className="stage-note">{note}</p>}
+  </header>;
+}
+
 export function Panel({ icon: Icon, title, note, action, children, className = "" }:
   { icon?: LucideIcon; title: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={`panel ${className}`}>
@@ -57,7 +66,7 @@ export function IdeaList({ title, note, ideas, focus, onFocus, isSelected, onTog
           {onToggle ?
             <button type="button" role="checkbox" aria-checked={on} aria-label={`${on ? "Deselect" : "Select"} ${idea.title}`} className="idea-check"
               disabled={canToggle ? !canToggle(idea) : false} onClick={e => { e.stopPropagation(); onToggle(idea.id); }}>{on && <Check size={13} strokeWidth={3} />}</button> :
-            on && <span className="idea-check" aria-hidden="true" style={{ background: "rgb(var(--indigo-600))", borderColor: "rgb(var(--indigo-600))" }}><Check size={13} strokeWidth={3} /></span>}
+            on && <span className="idea-check" aria-hidden="true" style={{ background: "var(--ink)", borderColor: "var(--ink)", color: "var(--on-ink)" }}><Check size={13} strokeWidth={3} /></span>}
           <div className="min-w-0">
             <strong>{idea.title}</strong>
             <p>{idea.description}</p>

@@ -14,7 +14,7 @@ import ValidationPanel from "@/components/ValidationPanel";
 import BlueprintPanel from "@/components/BlueprintPanel";
 import IdeaStage from "@/components/workspace/IdeaStage";
 import ResearchReport from "@/components/workspace/ResearchReport";
-import { AgentWorking, Panel, ReportHero, ShortlistChips } from "@/components/workspace/parts";
+import { AgentWorking, Panel, ReportHero, ShortlistChips, StageIntro } from "@/components/workspace/parts";
 import Mascot from "@/components/Mascot";
 import { BlueprintCelebration } from "@/components/Celebrate";
 import { kitLevel, kitSay, kitWork } from "@/lib/kit";
@@ -207,12 +207,26 @@ function ProjectWorkspace({ id }: { id: number }) {
     { title: "Validate", sub: "Score & decide", tab: "validation" },
     { title: "Blueprint", sub: s === "planning" ? "Planning…" : "MVP plan", tab: "blueprint" },
   ];
-  const meta: [LucideIcon, string][] = [];
-  if (p.industry && p.industry !== "Unspecified") meta.push([Briefcase, p.industry]);
-  if (p.geography && p.geography !== "Unspecified") meta.push([MapPin, p.geography]);
-  if (p.currency && typeof p.budget === "number") meta.push([Coins, money(p.budget, p.currency)]);
-  if (p.timeline) meta.push([CalendarDays, p.timeline]);
-  if (p.team_size) meta.push([Users, `Team of ${p.team_size}`]);
+  // Brief constraints as [icon, field name, value]; the header shows the values alone.
+  const facts: [LucideIcon, string, string][] = [];
+  if (p.industry && p.industry !== "Unspecified") facts.push([Briefcase, "Industry", p.industry]);
+  if (p.geography && p.geography !== "Unspecified") facts.push([MapPin, "Region", p.geography]);
+  if (p.currency && typeof p.budget === "number") facts.push([Coins, "Budget", money(p.budget, p.currency)]);
+  if (p.timeline) facts.push([CalendarDays, "Timeline", p.timeline]);
+  if (p.team_size) facts.push([Users, "Team", `${p.team_size} ${p.team_size === 1 ? "person" : "people"}`]);
+  const meta = facts.map(([Icon, name, value]) => [Icon, name === "Team" ? `Team of ${p.team_size}` : value] as [LucideIcon, string]);
+  const intro: Record<Tab, [string, string, string, string]> = {
+    overview: ["Step 1 · Brief", "Start from the", "problem.", "Everything the agents do is built on this brief: the problem, who has it, and the constraints you are working within."],
+    ideas: [`Steps 2–3 · ${editable ? "Ideation & selection" : "Ideation"}`, "Shortlist the ideas worth", "testing.",
+      s === "running_ideation" ? "The ideation agent is sketching distinct ways to solve your problem."
+        : editable ? "Read each idea's trade-offs, ask it questions, then tick up to three for in-depth research."
+        : "The ideas generated for this brief. The ones you shortlisted for research are checked."],
+    research: ["Step 4 · Research", "Follow the", "evidence.", "Competitors, customers and market for each shortlisted idea, with every claim tied back to the page it came from."],
+    validation: ["Step 5 · Validate", "Weigh it up, then", "decide.", "Compare the shortlist on six criteria, then choose the one direction worth building first."],
+    blueprint: ["Step 6 · Blueprint", "Turn a decision into a", "plan.", "Features, stack, roadmap, customer experiments and budget for your first release."],
+  };
+  const journey = ["Your problem, audience and constraints.", "The ideation agent proposes 5–10 distinct solutions.", "You shortlist up to three ideas to research.",
+    "Competitors, customers and market, each claim tied to a source.", "Ideas scored on six criteria; you choose one direction.", "Features, stack, roadmap, experiments and budget."];
 
   return <div className="workspace">
     <nav className="ws-crumbs no-print" aria-label="Breadcrumb"><Link href="/projects">Projects</Link><ChevronRight size={14} /><span className="truncate">{title}</span></nav>
@@ -246,17 +260,25 @@ function ProjectWorkspace({ id }: { id: number }) {
     {loadError && <><ErrorBox message={loadError} /><Button variant="secondary" onClick={load}>Refresh project data</Button></>}
 
     <div ref={stageContent} tabIndex={-1} className="stage-enter grid gap-5 outline-none" key={active}>
+      {active && <StageIntro kicker={intro[active][0]} title={intro[active][1]} accent={intro[active][2]} note={intro[active][3]} />}
       {active === "overview" && <div className="ws-grid two">
-        <Panel title="Project Brief" note="What the agents work from.">
-          {meta.length ? <ul className="grid gap-3 text-sm">{meta.map(([Icon, label]) => <li key={label} className="flex items-center gap-2 text-slate-700"><Icon size={16} strokeWidth={1.6} />{label}</li>)}</ul>
+        <Panel title="Constraints" note="What the agents work within.">
+          {facts.length ? <dl className="brief-facts">{facts.map(([Icon, name, value]) => <div key={name}><Icon size={17} strokeWidth={1.6} />
+            <div><dt>{name}</dt><dd>{value}</dd></div></div>)}</dl>
             : <p className="empty-note">No constraints were given.</p>}
         </Panel>
         <div className="ws-col">
           <ReportHero kicker="Problem statement" title={title} description={subtitle ?? undefined} />
-          <Panel icon={Sparkles} title={s === "created" ? "Next: generate solution ideas" : "Workflow in progress"}>
-            <p className="text-sm text-slate-600">{s === "created" ? "The ideation agent will propose 5–10 distinct solutions, then pause so you can shortlist up to three for research."
-              : "Pick up where you left off from the current step."}</p>
-            {s !== "created" && <button type="button" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" onClick={() => go(defaultSection(s))}>Open current step <ArrowRight size={14} /></button>}
+          <Panel icon={s === "created" ? Sparkles : undefined} title={s === "created" ? "Next: generate solution ideas" : "The journey"}
+            note={s === "created" ? "The workflow pauses after each agent so you make the calls. Nothing has run yet."
+              : step < 6 ? "Open any unlocked step, or pick up where you left off." : "Every step is done. Open any of them to look back."}>
+            <ol className="brief-journey">{steps.map((st, i) => {
+              const state = i < step ? "done" : i === step ? "current" : "todo";
+              return <li key={st.title}><button type="button" className="ws-step" data-state={state} disabled={!enabled[st.tab]} onClick={() => go(st.tab)}>
+                <span className="ws-step-dot">{state === "done" ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
+                <span className="ws-step-text"><strong>{st.title}{state === "current" && <em className="journey-now">You are here</em>}</strong><small>{journey[i]}</small></span>
+                {enabled[st.tab] && i > 0 && <ArrowRight size={16} className="journey-go" aria-hidden="true" />}
+              </button></li>; })}</ol>
           </Panel>
         </div>
       </div>}
