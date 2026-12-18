@@ -1115,3 +1115,63 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
   .has-ind.ind-ready::before { transition: none; }
 }
 
+
+/* ---- Landing-page scroll flight (components/ScrollFlight.tsx) ---- */
+.marketing { position: relative; isolation: isolate; }
+.flight-layer { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+.flight-route { position: absolute; left: 0; top: 0; width: 100%; z-index: -1; overflow: visible; }
+.flight-route path { fill: none; stroke-linecap: round; }
+.route-trail { stroke: #b3bf00; stroke-width: 2; opacity: .5; }
+:root[data-theme="dark"] .route-trail { stroke: #e4f222; opacity: .4; }
+.flight-plane { position: absolute; left: -20px; top: -20px; z-index: 20; width: 40px; height: 40px; will-change: transform; }
+.flight-plane svg { transform: rotate(45deg); filter: drop-shadow(0 8px 10px rgb(0 0 0 / .22)); transition: filter .4s; }
+.flight-plane.landed svg { filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35)); }
+.flight-on .fl-wait[data-flight] { opacity: 0; transform: translateY(34px); clip-path: inset(0 0 100% 0); }
+.flight-on .fl-wait[data-flight].fl-in { opacity: 1; transform: none; clip-path: inset(-60px); transition: opacity .6s var(--ease-out), transform .8s var(--ease-out), clip-path .9s var(--ease-out); }
+.flight-on .fl-wait[data-flight]:focus-within { opacity: 1; transform: none; clip-path: none; }
+.landing-runway { padding-block: 10px 70px; }
+.runway-strip { position: relative; height: 46px; border-radius: 12px; background: #1c1917; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+.runway-strip > i { position: absolute; left: 50px; right: 30px; top: 50%; height: 3px; margin-top: -1.5px;
+  background: repeating-linear-gradient(90deg, #e4f222 0 22px, transparent 22px 40px); }
+/* Edge lights (built by ScrollFlight): dim, and glowing around the plane as it lands or rolls. */
+.runway-lights { position: absolute; inset: 0; pointer-events: none; }
+.runway-lights i { position: absolute; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: rgb(255 255 255 / .28);
+  transition: background .35s, box-shadow .45s, transform .35s; }
+.runway-lights i.top { top: 7px; } .runway-lights i.bottom { bottom: 7px; }
+.runway-lights i.on { background: #f6ff9e; transform: scale(1.35); box-shadow: 0 0 4px 1px #e4f222, 0 0 12px 3px rgb(228 242 34 / .45); transition-duration: .12s, .2s, .12s; }
+.contact-card { margin-top: 26px; display: grid; justify-items: center; text-align: center; gap: 8px; }
+.contact-card h2 { font-size: clamp(26px, 3vw, 40px); font-weight: 650; letter-spacing: -.02em; line-height: 1.1; }
+.contact-card > p:not(.launch-kicker) { max-width: 48ch; color: rgb(var(--slate-600)); }
+.contact-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 10px; }
+.contact-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(var(--slate-300)); font-weight: 600; transition: background .2s, border-color .2s; }
+.contact-link:hover { background: var(--hl); border-color: var(--hl); color: var(--hl-ink); }
+.flight-on .landing-runway .contact-card { transition: opacity .6s .15s var(--ease-out), transform .7s .15s var(--ease-spring); }
+.flight-on .landing-runway.fl-wait:not(.fl-in) .contact-card { opacity: 0; transform: translateY(24px) scale(.97); }
+@media (prefers-reduced-motion: reduce) { .flight-layer { display: none; } }
+@media print { .flight-layer { display: none; } .fl-wait { opacity: 1 !important; transform: none !important; clip-path: none !important; } }
+
+/* Developer names: highlighter swipes across each name in turn once the plane has landed. */
+.contact-card h2 .hl { animation-delay: .45s; }
+.contact-card h2 .hl + .hl, .contact-card h2 .hl ~ .hl { animation-delay: .85s; }
+.flight-on .landing-runway:not(.fl-in) .contact-card h2 .hl { animation: none; }
+
+/* Touchdown effects (ScrollFlight): dust kicked up behind the wheels and a few sparks. */
+.touchdown-fx { position: absolute; left: 0; top: 0; z-index: 19; width: 0; height: 0; pointer-events: none; }
+.touchdown-fx .dust { position: absolute; left: -9px; top: -4px; width: 18px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgb(214 205 190 / .9), rgb(160 150 135 / 0) 70%);
+  animation: dust-puff .95s var(--ease-out) both; }
+:root[data-theme="dark"] .touchdown-fx .dust { background: radial-gradient(circle at 40% 40%, rgb(190 190 175 / .55), rgb(120 120 110 / 0) 70%); }
+.touchdown-fx .spark { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #f6ff9e;
+  box-shadow: 0 0 6px 2px rgb(228 242 34 / .8); animation: spark-fly .6s var(--ease-out) both; }
+@keyframes dust-puff { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--s) * 2.6)); } }
+@keyframes spark-fly { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
+
+/* A soft highlighter glow behind the developers' names once the plane has landed. */
+.contact-card h2 { position: relative; isolation: isolate; }
+.contact-card h2::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 55%; width: 120%; height: 160%; translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(228 242 34 / .32), rgb(228 242 34 / .12) 55%, transparent);
+  filter: blur(8px); opacity: 0; transform: scale(.7); transition: opacity 1s .9s var(--ease-out), transform 1.2s .9s var(--ease-out); }
+:root[data-theme="dark"] .contact-card h2::before { background: radial-gradient(closest-side, rgb(228 242 34 / .2), rgb(228 242 34 / .07) 55%, transparent); }
+.landing-runway.fl-in .contact-card h2::before, .marketing:not(.flight-on) .contact-card h2::before { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .touchdown-fx { display: none; } }

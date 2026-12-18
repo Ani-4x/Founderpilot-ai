@@ -9,7 +9,8 @@ import { usePathname } from "next/navigation";
  *  - count-up for headline numbers when they first come into view,
  *  - a sliding highlight behind the active tab of every tab group.
  *  With reduced motion it does nothing. */
-const REVEAL = ".workspace .panel, .workspace .metric-row, .workspace .research-tabs, .projects-page .project-card, .marketing .showcase, .marketing .launch-footer, .marketing #system, .journey-band";
+// Landing-page sections are revealed by the plane in ScrollFlight instead.
+const REVEAL = ".workspace .panel, .workspace .metric-row, .workspace .research-tabs, .projects-page .project-card, .journey-band";
 const COUNT = ".metric b, .project-stat b, .stat-value, .studio-summary strong, .market-level strong";
 const TABS = ".research-tabs, .segmented, .batch-tabs, .login-tabs";
 const ACTIVE = '[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]';
