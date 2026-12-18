@@ -10,8 +10,8 @@ export default function BrandMark({ size = 38, className = "" }: { size?: number
     data-flying={flying || undefined} onMouseEnter={() => setFlying(true)}>
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" onAnimationEnd={() => setFlying(false)}>
       <path d="M22 2 2 10.2l8.3 3.5z" fill="#f4f5fb" />
-      <path d="M22 2 10.3 13.7 13.8 22z" fill="#f07c8a" />
-      <path d="m10.3 13.7 1.4 3.4 2.1-2.4z" fill="#b8485a" />
+      <path d="M22 2 10.3 13.7 13.8 22z" fill="#e4f222" />
+      <path d="m10.3 13.7 1.4 3.4 2.1-2.4z" fill="#9aa50c" />
     </svg>
   </span>;
 }

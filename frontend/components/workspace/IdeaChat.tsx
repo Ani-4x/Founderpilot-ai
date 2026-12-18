@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUp, Loader2, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
+import { kitSay } from "@/lib/kit";
 import type { ChatMessage, ChatView, Idea } from "@/types";
 import { Panel, host, safeHref } from "./parts";
 import { Plain } from "@/components/Term";
@@ -85,8 +86,9 @@ export default function IdeaChat({ projectId, idea, hasResearch }: { projectId: 
     const q = question.trim();
     if (q.length < 2 || pending) return;
     setPending(q); setDraft(""); setError(null);
-    try { setView(await api.ask(projectId, idea.id, q)); }
-    catch (e) { setError({ message: (e as Error).message, question: q }); setDraft(q); }
+    kitSay("think", 120_000);
+    try { setView(await api.ask(projectId, idea.id, q)); kitSay("happy"); }
+    catch (e) { setError({ message: (e as Error).message, question: q }); setDraft(q); kitSay("oops"); }
     finally { setPending(null); input.current?.focus(); }
   }
   async function clear() {

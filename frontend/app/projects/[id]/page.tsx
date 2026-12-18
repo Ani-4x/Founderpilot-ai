@@ -15,6 +15,9 @@ import BlueprintPanel from "@/components/BlueprintPanel";
 import IdeaStage from "@/components/workspace/IdeaStage";
 import ResearchReport from "@/components/workspace/ResearchReport";
 import { AgentWorking, Panel, ReportHero, ShortlistChips } from "@/components/workspace/parts";
+import Mascot from "@/components/Mascot";
+import { BlueprintCelebration } from "@/components/Celebrate";
+import { kitLevel, kitSay, kitWork } from "@/lib/kit";
 
 type Tab = "overview" | "ideas" | "research" | "validation" | "blueprint";
 const TABS: Tab[] = ["overview", "ideas", "research", "validation", "blueprint"];
@@ -98,6 +101,7 @@ function ProjectWorkspace({ id }: { id: number }) {
   async function refreshIdeas(guidance: string): Promise<boolean> {
     if (refreshing) return false;
     setRefreshing(true); setError(null);
+    kitSay("think", 120_000);
     try {
       const list = await api.refreshIdeas(id, guidance);
       request.current++;
@@ -105,11 +109,25 @@ function ProjectWorkspace({ id }: { id: number }) {
       const newest = Math.max(...list.map(i => i.batch ?? 1));
       setFocus(list.find(i => (i.batch ?? 1) === newest)?.id ?? null);
       setNotice("Fresh ideas generated");
+      kitSay("happy");
       return true;
     } catch (e) { setError((e as Error).message); return false; }
     finally { setRefreshing(false); }
   }
   const status = p?.workflow_status;
+  // Kit grows with this project's step and acts out whatever agent is running.
+  const lastStatus = useRef<string>();
+  useEffect(() => {
+    if (!status) return;
+    kitLevel(currentStep(status), id);
+    kitWork(status === "running_ideation" ? "think" : status === "running_research" ? "search" : status === "planning" ? "plan" : null);
+    const was = lastStatus.current;
+    if (was === "running_research" && status === "research_failed") kitSay("oops", 6000);
+    if (was === "planning" && status === "planning_failed") kitSay("oops", 6000);
+    lastStatus.current = status;
+  }, [status, id]);
+  useEffect(() => () => kitWork(null), []);
+  useEffect(() => { if (error) kitSay("oops", 5000); }, [error]);
   useEffect(() => {
     if (!busy && (!status || !running.includes(status))) return;
     const timer = setInterval(load, 3000);
@@ -174,7 +192,12 @@ function ProjectWorkspace({ id }: { id: number }) {
   const editable = s === "awaiting_idea_selection";
   const shortlisted = editable ? selected.length : ideas.filter(i => i.selected).length;
   const go = (tab: Tab) => router.push(tab === defaultSection(s) ? `/projects/${id}` : `/projects/${id}?view=${tab}`, { scroll: false });
-  const toggle = (ideaId: number) => setSelected(ids => ids.includes(ideaId) ? ids.filter(x => x !== ideaId) : ids.length < 3 ? [...ids, ideaId] : ids);
+  const toggle = (ideaId: number) => {
+    if (selected.includes(ideaId)) kitSay("think", 2600);
+    else if (selected.length >= 3) kitSay("oops");
+    else kitSay("happy", 2800);
+    setSelected(ids => ids.includes(ideaId) ? ids.filter(x => x !== ideaId) : ids.length < 3 ? [...ids, ideaId] : ids);
+  };
 
   const steps: { title: string; sub: string; tab: Tab }[] = [
     { title: "Brief", sub: "Problem & context", tab: "overview" },
@@ -238,36 +261,39 @@ function ProjectWorkspace({ id }: { id: number }) {
         </div>
       </div>}
 
-      {active === "ideas" && (s === "running_ideation" ? <AgentWorking title="Generating solution ideas" ghosts={6}
+      {active === "ideas" && (s === "running_ideation" ? <AgentWorking title="Generating solution ideas" ghosts={6} mascot="think"
           note="This usually takes under a minute. The page updates by itself when the ideas are ready."
           steps={["Read your problem, audience and constraints", "Propose 5–10 distinct solution directions", "List pros, cons and assumptions for each", "Pause so you can shortlist up to three"]} /> :
         ideas.length ? <IdeaStage projectId={id} ideas={ideas} editable={editable} selected={selected} focus={focus} setFocus={setFocus} toggle={toggle} notes={notes} setNotes={setNotes} busy={busy}
           refreshing={refreshing} onRefresh={refreshIdeas} classifying={classifying} /> :
-        <Panel title="No ideas yet"><p className="text-sm text-slate-600">Generated ideas will appear here.</p></Panel>)}
+        <Panel title="No ideas yet"><div className="oops-row"><Mascot pose="sleep" size={72} /><p className="text-sm text-slate-600">Generated ideas will appear here.</p></div></Panel>)}
 
       {active === "research" && (afterResearch.includes(s) ? <ResearchReport projectId={id} ideas={ideas} research={research} /> :
-        s === "running_research" ? <AgentWorking title="Researching your shortlist"
+        s === "running_research" ? <AgentWorking title="Researching your shortlist" mascot="search"
           note="On the free Groq tier this can take several minutes per idea. You can leave this page and come back."
           steps={["Search the web for competitors and evidence", "Fetch pages and keep only quotes found verbatim", "Score each idea against six criteria", "Challenge the assumptions behind each idea"]}
           side={<Panel icon={Flag} title="Shortlist being researched"><ShortlistChips ideas={shortlist} /></Panel>} /> :
         <Panel icon={RotateCcw} title="Research did not finish" className="panel-roomy">
-          <p className="text-sm leading-relaxed text-slate-700">The research agent stopped before all ideas were checked, usually because of a rate limit or a site that could not be fetched. Nothing is lost: your shortlist and any finished work are saved, and a retry resumes from the step that failed.</p>
+          <div className="oops-row"><Mascot pose="oops" size={76} /><p className="text-sm leading-relaxed text-slate-700">The research agent stopped before all ideas were checked, usually because of a rate limit or a site that could not be fetched. Nothing is lost: your shortlist and any finished work are saved, and a retry resumes from the step that failed.</p></div>
           <ShortlistChips ideas={shortlist} />
         </Panel>)}
 
-      {active === "validation" && <ValidationPanel projectId={id} ideas={ideas} research={research} canDecide={s === "awaiting_mvp_direction"} busy={busy} onDecide={decision => run(() => api.approveMvp(id, decision))} />}
+      {active === "validation" && <ValidationPanel projectId={id} ideas={ideas} research={research} canDecide={s === "awaiting_mvp_direction"} busy={busy} onDecide={decision => { kitSay("celebrate", 8000); void run(() => api.approveMvp(id, decision)); }} />}
 
-      {active === "blueprint" && <>{s === "planning" && <AgentWorking title="Planning your MVP"
+      {active === "blueprint" && <>{s === "planning" && <AgentWorking title="Planning your MVP" mascot="plan"
           note="The planner turns your chosen direction into a scoped build plan. This usually takes a minute or two."
           steps={["Scope must-have, should-have and future features", "Propose a tech stack and week-by-week roadmap", "Draft customer interviews and experiments", "Estimate the budget from your assumptions"]} />}
         {s === "planning_failed" && <Panel icon={RotateCcw} title="Planning did not finish" className="panel-roomy">
-          <p className="text-sm leading-relaxed text-slate-700">Your MVP decision is saved. Retry planning to generate the blueprint again from that decision.</p></Panel>}
-        {s === "blueprint_ready" && <BlueprintPanel projectId={id} />}</>}
+          <div className="oops-row"><Mascot pose="oops" size={76} /><p className="text-sm leading-relaxed text-slate-700">Your MVP decision is saved. Retry planning to generate the blueprint again from that decision.</p></div></Panel>}
+        {s === "blueprint_ready" && <><BlueprintCelebration projectId={id} /><BlueprintPanel projectId={id} /></>}</>}
     </div>
 
     <ActionBar s={s} active={active} busy={busy || refreshing} selected={selected.length} onOpenIdeas={() => go("ideas")} onOpenDecision={openDecision}
-      onClear={() => setSelected([])} onApprove={() => run(() => api.approveIdeas(id, selected, notes))}
-      onStart={() => run(() => api.start(id))} onRetryResearch={() => run(() => api.retryResearch(id))} onRetryPlanning={() => run(() => api.retryPlanning(id))} />
+      onClear={() => { setSelected([]); kitSay("think"); }}
+      onApprove={() => { kitSay("celebrate", 8000); void run(() => api.approveIdeas(id, selected, notes)); }}
+      onStart={() => { kitSay("think", 8000); void run(() => api.start(id)); }}
+      onRetryResearch={() => { kitSay("wave"); void run(() => api.retryResearch(id)); }}
+      onRetryPlanning={() => { kitSay("wave"); void run(() => api.retryPlanning(id)); }} />
   </div>;
 }
 

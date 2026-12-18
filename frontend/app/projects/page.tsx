@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FolderOpen, Hand, Loader2, Plus, Layers } from "lucide-react";
+import Mascot from "@/components/Mascot";
+import { ArrowRight, CheckCircle2, Hand, Loader2, Plus, Layers } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Project } from "@/types";
 import { Badge, Button, ErrorBox, PageHeader, SectionNav } from "@/components/ui";
@@ -64,7 +65,7 @@ export default function Projects() {
       <div key={i} className="project-card"><div className="grid gap-3"><div className="skeleton h-3 w-2/3" /><div className="skeleton h-2 w-1/3" /></div></div>)}</div>}
 
     {list?.length === 0 && <div className="empty-state">
-      <span className="stage-icon h-12 w-12"><FolderOpen size={24} /></span>
+      <Mascot pose="sleep" size={104} />
       <h2>No projects yet</h2>
       <p>Describe a problem worth solving. FounderPilot will propose solutions, research the market, and help you plan an MVP, pausing for your decisions along the way.</p>
       <Link href="/new" className="cta mt-3"><Plus size={16} />Start your first project</Link>

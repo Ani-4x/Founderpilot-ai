@@ -7,14 +7,14 @@ type Icon = ComponentType<{ className?: string }>;
 export function Button({ variant = "primary", size = "md", loading, className = "", children, ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "lg"; loading?: boolean }) {
   const v = {
-    primary: "bg-indigo-600 text-white shadow-sm hover:bg-indigo-500 hover:shadow-glow focus-visible:ring-indigo-500/40",
+    primary: "btn-ink focus-visible:ring-indigo-500/40",
     secondary: "border border-slate-300 bg-panel text-slate-800 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-slate-400/30",
     ghost: "text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400/30",
     danger: "bg-red-600 text-white shadow-sm hover:bg-red-500 focus-visible:ring-red-500/40",
   }[variant];
   const s = { sm: "px-3 py-1.5 text-xs", md: "px-4 py-2 text-sm", lg: "px-6 py-3 text-base" }[size];
   return <button {...p} disabled={p.disabled || loading}
-    className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${v} ${s} ${className}`}>
+    className={`inline-flex items-center justify-center gap-2 rounded-full font-medium transition focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${v} ${s} ${className}`}>
     {loading && <Loader2 className="h-4 w-4 animate-spin" />}{children}</button>;
 }
 
