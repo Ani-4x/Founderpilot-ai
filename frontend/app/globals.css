@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* Theme: "analyst's desk". Warm stone paper and ink (Seline, Ramp), editorial reading type (OpenAI), one cyan accent
-   for interactive states, and a highlighter yellow that marks evidence. Dark mode is a midnight instrument (Linear)
+   for interactive states, and a lavender highlighter that marks evidence. Dark mode is a midnight instrument (Linear)
    where the highlighter becomes the action colour. Tailwind colour tokens read these variables. */
 :root {
   color-scheme: light;
@@ -17,7 +17,7 @@
   --red-50: 253 239 237; --red-200: 244 201 196; --red-700: 180 40 32; --red-800: 146 30 24; --red-900: 112 22 18;
   --canvas: #f5f3ef; --accent: #0f74b8; --lavender: #0f74b8;
   --ink: #0c0a09; --on-ink: #ffffff; --ink-hover: #292524;
-  --hl: #e4f222; --hl-soft: rgb(228 242 34 / .55); --hl-ink: #0c0a09;
+  --hl: #B9A3FF; --hl-soft: rgb(185 163 255 / .55); --hl-ink: #0c0a09;
   --sidebar: #171412; --sidebar-2: #27231f; --sidebar-text: #d6d3d1; --sidebar-muted: #a8a29e;
   --hero: #1c1917; --hero-2: #2a2522;
   --grid: rgb(12 10 9 / .07);
@@ -35,8 +35,8 @@
   --amber-50: 44 35 18; --amber-200: 78 60 28; --amber-600: 232 178 90; --amber-800: 250 210 140;
   --red-50: 48 22 22; --red-200: 86 38 36; --red-700: 255 150 140; --red-800: 255 180 172; --red-900: 255 210 205;
   --canvas: #08090a; --accent: #6cbcf5; --lavender: #6cbcf5;
-  --ink: #e4f222; --on-ink: #0c0a09; --ink-hover: #eef76a;
-  --hl: #e4f222; --hl-soft: rgb(228 242 34 / .3); --hl-ink: #0c0a09;
+  --ink: #B9A3FF; --on-ink: #0c0a09; --ink-hover: #9180DB;
+  --hl: #B9A3FF; --hl-soft: rgb(185 163 255 / .3); --hl-ink: #0c0a09;
   --sidebar: #050506; --sidebar-2: #161718; --sidebar-text: #d0d6e0; --sidebar-muted: #8a8f98;
   --hero: #0f1011; --hero-2: #1a1c1e;
   --grid: rgb(255 255 255 / .06);
@@ -863,7 +863,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 /* Report hero: warm black card with highlighter waves. */
 .report-hero { box-shadow: none; }
 .report-hero .hero-badge { background: var(--hl); color: var(--hl-ink); font-weight: 600; }
-.report-hero svg.waves path { stroke: #e4f222; }
+.report-hero svg.waves path { stroke: #B9A3FF; }
 
 /* ---------- Kit ---------- */
 .mascot { flex: none; overflow: visible; color: rgb(var(--slate-900)); }
@@ -1093,12 +1093,12 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
 ::view-transition-old(theme-plane) { display: none; }
 .theme-plane.taxiing i { opacity: 0; }
 /* The toggle becomes a runway while the plane takes off from it. */
-.theme-toggle.runway { position: relative; overflow: hidden; background: #1c1917; border-color: rgb(228 242 34 / .5); }
+.theme-toggle.runway { position: relative; overflow: hidden; background: #1c1917; border-color: rgb(185 163 255 / .5); }
 .theme-toggle.runway, .theme-toggle.runway:hover { color: transparent; }
 .theme-toggle.runway > * { opacity: 0; }
 .theme-toggle.runway::before {   /* centre line, rushing past */
   content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 2px; margin-top: -1px;
-  background: repeating-linear-gradient(90deg, #e4f222 0 8px, transparent 8px 14px); animation: runway-line .25s linear infinite;
+  background: repeating-linear-gradient(90deg, #B9A3FF 0 8px, transparent 8px 14px); animation: runway-line .25s linear infinite;
 }
 .theme-toggle.runway::after {   /* edge lights, chasing toward the take-off end */
   content: ""; position: absolute; inset: 4px 6px;
@@ -1123,8 +1123,8 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
 .flight-layer { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
 .flight-route { position: absolute; left: 0; top: 0; width: 100%; z-index: -1; overflow: visible; }
 .flight-route path { fill: none; stroke-linecap: round; }
-.route-trail { stroke: #b3bf00; stroke-width: 2; opacity: .5; }
-:root[data-theme="dark"] .route-trail { stroke: #e4f222; opacity: .4; }
+.route-trail { stroke: #9180DB; stroke-width: 2; opacity: .5; }
+:root[data-theme="dark"] .route-trail { stroke: #B9A3FF; opacity: .4; }
 .flight-plane { position: absolute; left: -20px; top: -20px; z-index: 20; width: 40px; height: 40px; will-change: transform; }
 .flight-plane svg { transform: rotate(45deg); filter: drop-shadow(0 8px 10px rgb(0 0 0 / .22)); transition: filter .4s; }
 .flight-plane.landed svg { filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35)); }
@@ -1134,13 +1134,13 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
 .landing-runway { padding-block: 10px 70px; }
 .runway-strip { position: relative; height: 46px; border-radius: 12px; background: #1c1917; overflow: hidden; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
 .runway-strip > i { position: absolute; left: 50px; right: 30px; top: 50%; height: 3px; margin-top: -1.5px;
-  background: repeating-linear-gradient(90deg, #e4f222 0 22px, transparent 22px 40px); }
+  background: repeating-linear-gradient(90deg, #B9A3FF 0 22px, transparent 22px 40px); }
 /* Edge lights (built by ScrollFlight): dim, and glowing around the plane as it lands or rolls. */
 .runway-lights { position: absolute; inset: 0; pointer-events: none; }
 .runway-lights i { position: absolute; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: rgb(255 255 255 / .28);
   transition: background .35s, box-shadow .45s, transform .35s; }
 .runway-lights i.top { top: 7px; } .runway-lights i.bottom { bottom: 7px; }
-.runway-lights i.on { background: #f6ff9e; transform: scale(1.35); box-shadow: 0 0 4px 1px #e4f222, 0 0 12px 3px rgb(228 242 34 / .45); transition-duration: .12s, .2s, .12s; }
+.runway-lights i.on { background: #e4dcff; transform: scale(1.35); box-shadow: 0 0 4px 1px #B9A3FF, 0 0 12px 3px rgb(185 163 255 / .45); transition-duration: .12s, .2s, .12s; }
 .contact-card { margin-top: 26px; display: grid; justify-items: center; text-align: center; gap: 8px; }
 .contact-card h2 { font-size: clamp(26px, 3vw, 40px); font-weight: 650; letter-spacing: -.02em; line-height: 1.1; }
 .contact-card > p:not(.launch-kicker) { max-width: 48ch; color: rgb(var(--slate-600)); }
@@ -1163,8 +1163,8 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
   background: radial-gradient(circle at 40% 40%, rgb(214 205 190 / .9), rgb(160 150 135 / 0) 70%);
   animation: dust-puff .95s var(--ease-out) both; }
 :root[data-theme="dark"] .touchdown-fx .dust { background: radial-gradient(circle at 40% 40%, rgb(190 190 175 / .55), rgb(120 120 110 / 0) 70%); }
-.touchdown-fx .spark { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #f6ff9e;
-  box-shadow: 0 0 6px 2px rgb(228 242 34 / .8); animation: spark-fly .6s var(--ease-out) both; }
+.touchdown-fx .spark { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #e4dcff;
+  box-shadow: 0 0 6px 2px rgb(185 163 255 / .8); animation: spark-fly .6s var(--ease-out) both; }
 @keyframes dust-puff { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 25% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--s) * 2.6)); } }
 @keyframes spark-fly { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.3); } }
@@ -1172,9 +1172,9 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
 /* A soft highlighter glow behind the developers' names once the plane has landed. */
 .contact-card h2 { position: relative; isolation: isolate; }
 .contact-card h2::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 55%; width: 120%; height: 160%; translate: -50% -50%;
-  background: radial-gradient(closest-side, rgb(228 242 34 / .32), rgb(228 242 34 / .12) 55%, transparent);
+  background: radial-gradient(closest-side, rgb(185 163 255 / .32), rgb(185 163 255 / .12) 55%, transparent);
   filter: blur(8px); opacity: 0; transform: scale(.7); transition: opacity 1s .9s var(--ease-out), transform 1.2s .9s var(--ease-out); }
-:root[data-theme="dark"] .contact-card h2::before { background: radial-gradient(closest-side, rgb(228 242 34 / .2), rgb(228 242 34 / .07) 55%, transparent); }
+:root[data-theme="dark"] .contact-card h2::before { background: radial-gradient(closest-side, rgb(185 163 255 / .2), rgb(185 163 255 / .07) 55%, transparent); }
 .landing-runway.fl-in .contact-card h2::before, .marketing:not(.flight-on) .contact-card h2::before { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .touchdown-fx { display: none; } }
 
@@ -1231,12 +1231,12 @@ button.inline-flex:active:not(:disabled) { transform: scale(.97); }
 }
 
 /* =====================================================================================================
-   Light mode, calmer: ink and a warm paper highlighter; cyan stays for links and small accents only.
+   Light mode, calmer: ink and the lavender highlighter; cyan stays for links and small accents only.
    ===================================================================================================== */
-:root:not([data-theme="dark"]) { --hl: #f5dc4d; --hl-soft: rgb(245 220 77 / .45); }
+:root:not([data-theme="dark"]) { --hl: #B9A3FF; --hl-soft: rgb(185 163 255 / .45); }
 :root:not([data-theme="dark"]) .launch-kicker span { box-shadow: 0 0 0 1.5px rgb(12 10 9 / .7); }
 :root:not([data-theme="dark"]) .celebrate-banner { border-color: rgb(var(--slate-200));
-  background: linear-gradient(100deg, var(--hl-soft) 0%, rgb(245 220 77 / .18) 45%, rgb(var(--panel)) 80%); }
+  background: linear-gradient(100deg, var(--hl-soft) 0%, rgb(185 163 255 / .18) 45%, rgb(var(--panel)) 80%); }
 
 /* Selection and active tabs in ink (both themes), not cyan fills. */
 .idea-item[data-focus="true"] { border-color: rgb(var(--slate-900)); }

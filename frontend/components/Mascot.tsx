@@ -1,5 +1,5 @@
 "use client";
-/** Kit, FounderPilot's research fox: line art in ink, fox orange, highlighter cheeks.
+/** Kit, FounderPilot's research fox: line art in ink, fox orange, lavender cheeks.
  *  Kit grows with the project (see lib/kit LEVELS): peeking from its den → cub → explorer (neckerchief)
  *  → scout (reading glasses) → analyst (satchel) → pilot (flight cap and goggles) → captain (gold star).
  *  Each pose is one mood or task. The eyes follow the --look-x / --look-y CSS variables (set by KitFloat).
@@ -77,7 +77,7 @@ export default function Mascot({ pose = "wave", size = 96, level, label, classNa
 /** What Kit has earned so far. */
 function Gear({ level }: { level: number }) {
   return <>
-    {/* Explorer: a highlighter-yellow neckerchief */}
+    {/* Explorer: a lavender neckerchief */}
     {level >= 2 && <path className="m-kerchief" d="M43 71q17 9 34 0l-17 16z" {...ink} strokeWidth={2} fill="var(--hl)" />}
     {/* Scout: round reading glasses */}
     {level >= 3 && <g className="m-glasses">

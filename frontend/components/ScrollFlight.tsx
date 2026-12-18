@@ -192,7 +192,7 @@ export default function ScrollFlight() {
     </svg>
     <div ref={plane} className="flight-plane">
       <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#1c1917" strokeWidth=".9" strokeLinejoin="round">
-        <path d="M22 2 2 10.2l8.3 3.5z" fill="#f4f5fb" /><path d="M22 2 10.3 13.7 13.8 22z" fill="#e4f222" />
+        <path d="M22 2 2 10.2l8.3 3.5z" fill="#f4f5fb" /><path d="M22 2 10.3 13.7 13.8 22z" fill="#B9A3FF" />
         <path d="m10.3 13.7 1.4 3.4 2.1-2.4z" fill="#9aa50c" />
       </svg>
     </div>
