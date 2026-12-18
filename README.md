@@ -6,8 +6,6 @@ FounderPilot AI is a research workspace for founders. You describe a problem you
 
 You stay in charge the whole way. The workflow stops at two checkpoints, and nothing moves forward until you decide which ideas to research and which one to build.
 
-![The research report: key questions answered in plain English, with the evidence behind every fact](docs/screenshots/research-report.jpg)
-
 ## What it does
 
 ### 1. Start with a problem
@@ -20,8 +18,6 @@ The ideation agent proposes several distinct solutions. Each comes with:
 - a label saying whether it's a **painkiller** (a must-fix problem), something people simply **want**, or a mix of both, with the reasons why
 
 Not inspired? **Refresh ideas** for a new set, optionally steered with a hint like "subscription models". Earlier ideas are kept.
-
-![Generated ideas, with two shortlisted for research](docs/screenshots/ideas.jpg)
 
 ### 3. Ask anything
 Every idea has its own **advisor chat**. Ask a question in your own words, or pick a suggested one. Answers are written in plain English: a one-line summary first, then the key points, then the details. They're based only on your brief and the research, and any business jargon is explained when you hover over it.
@@ -57,8 +53,6 @@ The planner turns your decision into a build plan:
 - **Risks & assumptions**
 
 Use **Save as PDF** to share the whole plan.
-
-![The MVP blueprint: feature priorities for the chosen idea](docs/screenshots/blueprint.jpg)
 
 ### Your workspace
 - **Accounts:** sign up with an email and password. Your projects are private to your account.
