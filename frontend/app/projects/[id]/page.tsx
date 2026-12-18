@@ -14,7 +14,10 @@ import ValidationPanel from "@/components/ValidationPanel";
 import BlueprintPanel from "@/components/BlueprintPanel";
 import IdeaStage from "@/components/workspace/IdeaStage";
 import ResearchReport from "@/components/workspace/ResearchReport";
-import { AgentWorking, Panel, ReportHero, ShortlistChips } from "@/components/workspace/parts";
+import { AgentWorking, Panel, ReportHero, ShortlistChips, StageIntro } from "@/components/workspace/parts";
+import Mascot from "@/components/Mascot";
+import { BlueprintCelebration } from "@/components/Celebrate";
+import { kitLevel, kitSay, kitWork } from "@/lib/kit";
 
 type Tab = "overview" | "ideas" | "research" | "validation" | "blueprint";
 const TABS: Tab[] = ["overview", "ideas", "research", "validation", "blueprint"];
@@ -98,6 +101,7 @@ function ProjectWorkspace({ id }: { id: number }) {
   async function refreshIdeas(guidance: string): Promise<boolean> {
     if (refreshing) return false;
     setRefreshing(true); setError(null);
+    kitSay("think", 120_000);
     try {
       const list = await api.refreshIdeas(id, guidance);
       request.current++;
@@ -105,11 +109,25 @@ function ProjectWorkspace({ id }: { id: number }) {
       const newest = Math.max(...list.map(i => i.batch ?? 1));
       setFocus(list.find(i => (i.batch ?? 1) === newest)?.id ?? null);
       setNotice("Fresh ideas generated");
+      kitSay("happy");
       return true;
     } catch (e) { setError((e as Error).message); return false; }
     finally { setRefreshing(false); }
   }
   const status = p?.workflow_status;
+  // Kit grows with this project's step and acts out whatever agent is running.
+  const lastStatus = useRef<string>();
+  useEffect(() => {
+    if (!status) return;
+    kitLevel(currentStep(status), id);
+    kitWork(status === "running_ideation" ? "think" : status === "running_research" ? "search" : status === "planning" ? "plan" : null);
+    const was = lastStatus.current;
+    if (was === "running_research" && status === "research_failed") kitSay("oops", 6000);
+    if (was === "planning" && status === "planning_failed") kitSay("oops", 6000);
+    lastStatus.current = status;
+  }, [status, id]);
+  useEffect(() => () => kitWork(null), []);
+  useEffect(() => { if (error) kitSay("oops", 5000); }, [error]);
   useEffect(() => {
     if (!busy && (!status || !running.includes(status))) return;
     const timer = setInterval(load, 3000);
@@ -174,7 +192,12 @@ function ProjectWorkspace({ id }: { id: number }) {
   const editable = s === "awaiting_idea_selection";
   const shortlisted = editable ? selected.length : ideas.filter(i => i.selected).length;
   const go = (tab: Tab) => router.push(tab === defaultSection(s) ? `/projects/${id}` : `/projects/${id}?view=${tab}`, { scroll: false });
-  const toggle = (ideaId: number) => setSelected(ids => ids.includes(ideaId) ? ids.filter(x => x !== ideaId) : ids.length < 3 ? [...ids, ideaId] : ids);
+  const toggle = (ideaId: number) => {
+    if (selected.includes(ideaId)) kitSay("think", 2600);
+    else if (selected.length >= 3) kitSay("oops");
+    else kitSay("happy", 2800);
+    setSelected(ids => ids.includes(ideaId) ? ids.filter(x => x !== ideaId) : ids.length < 3 ? [...ids, ideaId] : ids);
+  };
 
   const steps: { title: string; sub: string; tab: Tab }[] = [
     { title: "Brief", sub: "Problem & context", tab: "overview" },
@@ -184,12 +207,26 @@ function ProjectWorkspace({ id }: { id: number }) {
     { title: "Validate", sub: "Score & decide", tab: "validation" },
     { title: "Blueprint", sub: s === "planning" ? "Planning…" : "MVP plan", tab: "blueprint" },
   ];
-  const meta: [LucideIcon, string][] = [];
-  if (p.industry && p.industry !== "Unspecified") meta.push([Briefcase, p.industry]);
-  if (p.geography && p.geography !== "Unspecified") meta.push([MapPin, p.geography]);
-  if (p.currency && typeof p.budget === "number") meta.push([Coins, money(p.budget, p.currency)]);
-  if (p.timeline) meta.push([CalendarDays, p.timeline]);
-  if (p.team_size) meta.push([Users, `Team of ${p.team_size}`]);
+  // Brief constraints as [icon, field name, value]; the header shows the values alone.
+  const facts: [LucideIcon, string, string][] = [];
+  if (p.industry && p.industry !== "Unspecified") facts.push([Briefcase, "Industry", p.industry]);
+  if (p.geography && p.geography !== "Unspecified") facts.push([MapPin, "Region", p.geography]);
+  if (p.currency && typeof p.budget === "number") facts.push([Coins, "Budget", money(p.budget, p.currency)]);
+  if (p.timeline) facts.push([CalendarDays, "Timeline", p.timeline]);
+  if (p.team_size) facts.push([Users, "Team", `${p.team_size} ${p.team_size === 1 ? "person" : "people"}`]);
+  const meta = facts.map(([Icon, name, value]) => [Icon, name === "Team" ? `Team of ${p.team_size}` : value] as [LucideIcon, string]);
+  const intro: Record<Tab, [string, string, string, string]> = {
+    overview: ["Step 1 · Brief", "Start from the", "problem.", "Everything the agents do is built on this brief: the problem, who has it, and the constraints you are working within."],
+    ideas: [`Steps 2–3 · ${editable ? "Ideation & selection" : "Ideation"}`, "Shortlist the ideas worth", "testing.",
+      s === "running_ideation" ? "The ideation agent is sketching distinct ways to solve your problem."
+        : editable ? "Read each idea's trade-offs, ask it questions, then tick up to three for in-depth research."
+        : "The ideas generated for this brief. The ones you shortlisted for research are checked."],
+    research: ["Step 4 · Research", "Follow the", "evidence.", "Competitors, customers and market for each shortlisted idea, with every claim tied back to the page it came from."],
+    validation: ["Step 5 · Validate", "Weigh it up, then", "decide.", "Compare the shortlist on six criteria, then choose the one direction worth building first."],
+    blueprint: ["Step 6 · Blueprint", "Turn a decision into a", "plan.", "Features, stack, roadmap, customer experiments and budget for your first release."],
+  };
+  const journey = ["Your problem, audience and constraints.", "The ideation agent proposes 5–10 distinct solutions.", "You shortlist up to three ideas to research.",
+    "Competitors, customers and market, each claim tied to a source.", "Ideas scored on six criteria; you choose one direction.", "Features, stack, roadmap, experiments and budget."];
 
   return <div className="workspace">
     <nav className="ws-crumbs no-print" aria-label="Breadcrumb"><Link href="/projects">Projects</Link><ChevronRight size={14} /><span className="truncate">{title}</span></nav>
@@ -223,51 +260,62 @@ function ProjectWorkspace({ id }: { id: number }) {
     {loadError && <><ErrorBox message={loadError} /><Button variant="secondary" onClick={load}>Refresh project data</Button></>}
 
     <div ref={stageContent} tabIndex={-1} className="stage-enter grid gap-5 outline-none" key={active}>
+      {active && <StageIntro kicker={intro[active][0]} title={intro[active][1]} accent={intro[active][2]} note={intro[active][3]} />}
       {active === "overview" && <div className="ws-grid two">
-        <Panel title="Project Brief" note="What the agents work from.">
-          {meta.length ? <ul className="grid gap-3 text-sm">{meta.map(([Icon, label]) => <li key={label} className="flex items-center gap-2 text-slate-700"><Icon size={16} strokeWidth={1.6} />{label}</li>)}</ul>
+        <Panel title="Constraints" note="What the agents work within.">
+          {facts.length ? <dl className="brief-facts">{facts.map(([Icon, name, value]) => <div key={name}><Icon size={17} strokeWidth={1.6} />
+            <div><dt>{name}</dt><dd>{value}</dd></div></div>)}</dl>
             : <p className="empty-note">No constraints were given.</p>}
         </Panel>
         <div className="ws-col">
           <ReportHero kicker="Problem statement" title={title} description={subtitle ?? undefined} />
-          <Panel icon={Sparkles} title={s === "created" ? "Next: generate solution ideas" : "Workflow in progress"}>
-            <p className="text-sm text-slate-600">{s === "created" ? "The ideation agent will propose 5–10 distinct solutions, then pause so you can shortlist up to three for research."
-              : "Pick up where you left off from the current step."}</p>
-            {s !== "created" && <button type="button" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline" onClick={() => go(defaultSection(s))}>Open current step <ArrowRight size={14} /></button>}
+          <Panel icon={s === "created" ? Sparkles : undefined} title={s === "created" ? "Next: generate solution ideas" : "The journey"}
+            note={s === "created" ? "The workflow pauses after each agent so you make the calls. Nothing has run yet."
+              : step < 6 ? "Open any unlocked step, or pick up where you left off." : "Every step is done. Open any of them to look back."}>
+            <ol className="brief-journey">{steps.map((st, i) => {
+              const state = i < step ? "done" : i === step ? "current" : "todo";
+              return <li key={st.title}><button type="button" className="ws-step" data-state={state} disabled={!enabled[st.tab]} onClick={() => go(st.tab)}>
+                <span className="ws-step-dot">{state === "done" ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
+                <span className="ws-step-text"><strong>{st.title}{state === "current" && <em className="journey-now">You are here</em>}</strong><small>{journey[i]}</small></span>
+                {enabled[st.tab] && i > 0 && <ArrowRight size={16} className="journey-go" aria-hidden="true" />}
+              </button></li>; })}</ol>
           </Panel>
         </div>
       </div>}
 
-      {active === "ideas" && (s === "running_ideation" ? <AgentWorking title="Generating solution ideas" ghosts={6}
+      {active === "ideas" && (s === "running_ideation" ? <AgentWorking title="Generating solution ideas" ghosts={6} mascot="think"
           note="This usually takes under a minute. The page updates by itself when the ideas are ready."
           steps={["Read your problem, audience and constraints", "Propose 5–10 distinct solution directions", "List pros, cons and assumptions for each", "Pause so you can shortlist up to three"]} /> :
         ideas.length ? <IdeaStage projectId={id} ideas={ideas} editable={editable} selected={selected} focus={focus} setFocus={setFocus} toggle={toggle} notes={notes} setNotes={setNotes} busy={busy}
           refreshing={refreshing} onRefresh={refreshIdeas} classifying={classifying} /> :
-        <Panel title="No ideas yet"><p className="text-sm text-slate-600">Generated ideas will appear here.</p></Panel>)}
+        <Panel title="No ideas yet"><div className="oops-row"><Mascot pose="sleep" size={72} /><p className="text-sm text-slate-600">Generated ideas will appear here.</p></div></Panel>)}
 
       {active === "research" && (afterResearch.includes(s) ? <ResearchReport projectId={id} ideas={ideas} research={research} /> :
-        s === "running_research" ? <AgentWorking title="Researching your shortlist"
+        s === "running_research" ? <AgentWorking title="Researching your shortlist" mascot="search"
           note="On the free Groq tier this can take several minutes per idea. You can leave this page and come back."
           steps={["Search the web for competitors and evidence", "Fetch pages and keep only quotes found verbatim", "Score each idea against six criteria", "Challenge the assumptions behind each idea"]}
           side={<Panel icon={Flag} title="Shortlist being researched"><ShortlistChips ideas={shortlist} /></Panel>} /> :
         <Panel icon={RotateCcw} title="Research did not finish" className="panel-roomy">
-          <p className="text-sm leading-relaxed text-slate-700">The research agent stopped before all ideas were checked, usually because of a rate limit or a site that could not be fetched. Nothing is lost: your shortlist and any finished work are saved, and a retry resumes from the step that failed.</p>
+          <div className="oops-row"><Mascot pose="oops" size={76} /><p className="text-sm leading-relaxed text-slate-700">The research agent stopped before all ideas were checked, usually because of a rate limit or a site that could not be fetched. Nothing is lost: your shortlist and any finished work are saved, and a retry resumes from the step that failed.</p></div>
           <ShortlistChips ideas={shortlist} />
         </Panel>)}
 
-      {active === "validation" && <ValidationPanel projectId={id} ideas={ideas} research={research} canDecide={s === "awaiting_mvp_direction"} busy={busy} onDecide={decision => run(() => api.approveMvp(id, decision))} />}
+      {active === "validation" && <ValidationPanel projectId={id} ideas={ideas} research={research} canDecide={s === "awaiting_mvp_direction"} busy={busy} onDecide={decision => { kitSay("celebrate", 8000); void run(() => api.approveMvp(id, decision)); }} />}
 
-      {active === "blueprint" && <>{s === "planning" && <AgentWorking title="Planning your MVP"
+      {active === "blueprint" && <>{s === "planning" && <AgentWorking title="Planning your MVP" mascot="plan"
           note="The planner turns your chosen direction into a scoped build plan. This usually takes a minute or two."
           steps={["Scope must-have, should-have and future features", "Propose a tech stack and week-by-week roadmap", "Draft customer interviews and experiments", "Estimate the budget from your assumptions"]} />}
         {s === "planning_failed" && <Panel icon={RotateCcw} title="Planning did not finish" className="panel-roomy">
-          <p className="text-sm leading-relaxed text-slate-700">Your MVP decision is saved. Retry planning to generate the blueprint again from that decision.</p></Panel>}
-        {s === "blueprint_ready" && <BlueprintPanel projectId={id} />}</>}
+          <div className="oops-row"><Mascot pose="oops" size={76} /><p className="text-sm leading-relaxed text-slate-700">Your MVP decision is saved. Retry planning to generate the blueprint again from that decision.</p></div></Panel>}
+        {s === "blueprint_ready" && <><BlueprintCelebration projectId={id} /><BlueprintPanel projectId={id} /></>}</>}
     </div>
 
     <ActionBar s={s} active={active} busy={busy || refreshing} selected={selected.length} onOpenIdeas={() => go("ideas")} onOpenDecision={openDecision}
-      onClear={() => setSelected([])} onApprove={() => run(() => api.approveIdeas(id, selected, notes))}
-      onStart={() => run(() => api.start(id))} onRetryResearch={() => run(() => api.retryResearch(id))} onRetryPlanning={() => run(() => api.retryPlanning(id))} />
+      onClear={() => { setSelected([]); kitSay("think"); }}
+      onApprove={() => { kitSay("celebrate", 8000); void run(() => api.approveIdeas(id, selected, notes)); }}
+      onStart={() => { kitSay("think", 8000); void run(() => api.start(id)); }}
+      onRetryResearch={() => { kitSay("wave"); void run(() => api.retryResearch(id)); }}
+      onRetryPlanning={() => { kitSay("wave"); void run(() => api.retryPlanning(id)); }} />
   </div>;
 }
 

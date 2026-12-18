@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import BrandMark from "@/components/BrandMark";
+import Mascot from "@/components/Mascot";
 import { ApiError, LOGIN_EVENT, api, setSessionToken } from "@/lib/api";
 
 type Mode = "login" | "signup";
@@ -53,6 +54,7 @@ export default function LoginGate() {
 
   return <div className="login-gate" role="dialog" aria-modal="true" aria-labelledby="login-title">
     <form className="login-card" onSubmit={submit} noValidate>
+      <Mascot pose="wave" size={92} />
       <span className="brand-row access-brand"><BrandMark size={30} />FounderPilot<span className="brand-ai">AI</span></span>
       <div>
         <h1 id="login-title">{signup ? "Create your account" : "Welcome back"}</h1>

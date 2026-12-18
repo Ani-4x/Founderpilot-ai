@@ -60,6 +60,24 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
       if (value && Array.isArray(value.features) && value.experiments && typeof value.experiments === "object") setNotes(value);
     } catch { /* Local planning notes are optional. */ }
   }, [storageKey]);
+  // Printing (the "Save as PDF" button or Ctrl+P): print on light paper with every roadmap week expanded, then put things back.
+  useEffect(() => {
+    let opened: HTMLDetailsElement[] = [];
+    let theme: string | undefined;
+    const before = () => {
+      opened = [...document.querySelectorAll<HTMLDetailsElement>(".blueprint-studio details.roadmap-week:not([open])")];
+      opened.forEach(el => { el.open = true; });
+      theme = document.documentElement.dataset.theme;
+      if (theme) delete document.documentElement.dataset.theme;
+    };
+    const after = () => {
+      opened.forEach(el => { el.open = false; }); opened = [];
+      if (theme) document.documentElement.dataset.theme = theme;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => { window.removeEventListener("beforeprint", before); window.removeEventListener("afterprint", after); };
+  }, []);
   function updateNotes(value: PlanningNotes) {
     setNotes(value);
     try { localStorage.setItem(storageKey, JSON.stringify(value)); setSaved(true); } catch { setSaved(false); }
@@ -82,14 +100,14 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
     <div className="studio-content min-w-0">
     <div className="print-section stage-enter" hidden={tab !== "Product overview"}>
     <div className="studio-overview rounded-2xl border border-slate-200 bg-panel p-5 sm:p-7">
-      <div className="text-xs font-semibold uppercase tracking-wider text-accent">MVP blueprint · Problem and solution</div>
+      <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">MVP blueprint · Problem and solution</div>
       <p className="mt-3 max-w-3xl font-display text-2xl leading-snug">{b.value_proposition}</p>
       <div className="mt-6 grid gap-4 text-sm md:grid-cols-2">
-        <div className="rounded-xl bg-slate-50 p-4"><div className="text-xs font-semibold uppercase tracking-wider text-accent">Problem</div><p className="mt-1 leading-relaxed">{b.problem}</p></div>
-        <div className="rounded-xl bg-slate-50 p-4"><div className="text-xs font-semibold uppercase tracking-wider text-accent">Target customer</div><p className="mt-1 leading-relaxed">{b.target_audience}</p></div>
+        <div className="rounded-xl bg-slate-50 p-4"><div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Problem</div><p className="mt-1 leading-relaxed">{b.problem}</p></div>
+        <div className="rounded-xl bg-slate-50 p-4"><div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Target customer</div><p className="mt-1 leading-relaxed">{b.target_audience}</p></div>
       </div>
-      {b.customer_segments.length > 0 && <div className="mt-4 flex flex-wrap gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-accent">Segments</span>
-        {b.customer_segments.map((s) => <span key={s} className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-accent">{s}</span>)}</div>}
+      {b.customer_segments.length > 0 && <div className="mt-4 flex flex-wrap gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Segments</span>
+        {b.customer_segments.map((s) => <span key={s} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700 ring-1 ring-inset ring-slate-200">{s}</span>)}</div>}
     </div>
 
     <div className="studio-summaries no-print">{([
@@ -108,7 +126,7 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
     <div className="print-section stage-enter" hidden={tab !== "Tech stack"}>
     <Card><SectionTitle icon={Cpu} title="Technical architecture" />
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <div><H>Stack</H>{b.tech_stack.length ? <div className="flex flex-wrap gap-1.5">{b.tech_stack.map((t) => <span key={t} className="rounded-md bg-indigo-800 px-2 py-1 font-mono text-xs text-white">{t}</span>)}</div> : <List items={[]} />}</div>
+        <div><H>Stack</H>{b.tech_stack.length ? <div className="flex flex-wrap gap-1.5">{b.tech_stack.map((t) => <span key={t} className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-800 ring-1 ring-inset ring-slate-200">{t}</span>)}</div> : <List items={[]} />}</div>
         <div><H>Components</H><List items={b.components} /></div><div><H>Integrations</H><List items={b.integrations} /></div><div><H>Dependencies</H><List items={b.dependencies} /></div></div></Card>
 
     </div>
@@ -137,10 +155,10 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
     </Card>
     </div>
     <div className="print-section stage-enter" hidden={tab !== "Roadmap"}><Card><SectionTitle icon={MapIcon} title="Development roadmap">{b.roadmap.length} week{b.roadmap.length === 1 ? "" : "s"}</SectionTitle>
-      <ol className="relative space-y-4 border-l-2 border-indigo-100 pl-6">{b.roadmap.map((w) => (<li key={w.week} className="relative">
-        <span className="absolute -left-[37px] top-3 grid h-6 w-6 place-items-center rounded-full bg-indigo-600 text-[11px] font-semibold text-white ring-4 ring-panel">{w.week}</span>
-        <details className="roadmap-week rounded-xl border border-slate-200 p-4 transition hover:border-indigo-200 hover:shadow-card">
-          <summary className="flex flex-wrap items-start justify-between gap-2"><b className="text-sm text-slate-900"><span className="text-accent">Week {w.week}:</span> {w.goal}</b>
+      <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6">{b.roadmap.map((w) => (<li key={w.week} className="relative">
+        <span className="absolute -left-[37px] top-3 grid h-6 w-6 place-items-center rounded-full bg-[var(--ink)] text-[11px] font-semibold text-[var(--on-ink)] ring-4 ring-panel">{w.week}</span>
+        <details className="roadmap-week rounded-xl border border-slate-200 p-4 transition hover:border-slate-300 hover:shadow-card">
+          <summary className="flex items-center gap-3"><b className="min-w-0 flex-1 text-sm text-slate-900"><span className="text-slate-500">Week {w.week}:</span> {w.goal}</b>
             <Badge tone={w.complexity === "low" ? "green" : w.complexity === "high" ? "red" : "amber"}>{w.complexity}</Badge></summary>
           <div className="mt-3"><List items={w.tasks} tone="indigo" /></div>
           {(w.deliverables.length > 0 || w.dependencies.length > 0) && <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
@@ -151,7 +169,7 @@ export default function BlueprintPanel({ projectId }: { projectId: number }) {
     </div>
     <div className="print-section stage-enter" hidden={tab !== "Experiments"}><Card><SectionTitle icon={Users} title="Customer validation">Test these before investing further.</SectionTitle>
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-6"><div><H>Interview questions</H><ol className="space-y-2 text-sm text-slate-700">{b.interview_questions.map((q, i) => <li key={i} className="flex gap-3"><span className="font-semibold tabular-nums text-accent">{String(i + 1).padStart(2, "0")}</span>{q}</li>)}</ol></div>
+        <div className="space-y-6"><div><H>Interview questions</H><ol className="space-y-2 text-sm text-slate-700">{b.interview_questions.map((q, i) => <li key={i} className="flex gap-3"><span className="font-semibold tabular-nums text-slate-400">{String(i + 1).padStart(2, "0")}</span>{q}</li>)}</ol></div>
           <div><H>Assumptions to test before investing further</H><List items={b.key_assumptions} tone="amber" /></div></div>
         <div><H>Experiments</H>{!b.experiments.length && <List items={[]} />}<ul className="space-y-3">{b.experiments.map((e, i) => <li key={i} className="rounded-xl border border-slate-200 p-4 text-sm">
           <b className="text-slate-900">{e.name}</b><p className="mt-1 text-slate-600">{e.method}</p>

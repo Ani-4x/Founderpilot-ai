@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Layers, Lock, LogOut, Moon, Plus, Sun, UserRound } from "lucide-react";
 import { api, getAccessKey, getSessionToken, setAccessKey, setSessionToken, type Account } from "@/lib/api";
 import { stageInfo } from "@/lib/stages";
@@ -9,6 +10,8 @@ import { projectTitle } from "@/lib/format";
 import { PROJECTS_CHANGED } from "@/lib/projectActions";
 import HoldDelete from "@/components/HoldDelete";
 import BrandMark from "@/components/BrandMark";
+import { kitSay } from "@/lib/kit";
+import { flyThemeSwitch, themeFlightBusy } from "@/lib/themeFlight";
 import type { Project } from "@/types";
 
 export default function AppSidebar() {
@@ -44,11 +47,17 @@ export default function AppSidebar() {
     setRecent(list => list.filter(x => x.id !== p.id));
     if (path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`)) router.push("/projects");
   }
-  function toggleTheme() {
+  function toggleTheme(e: MouseEvent<HTMLButtonElement>) {
+    if (themeFlightBusy()) return;   // one flight at a time
     const next = !dark;
-    if (next) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+    const apply = () => {
+      if (next) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+      setDark(next);
+    };
     try { localStorage.setItem("founder-theme", next ? "dark" : "light"); } catch { /* Theme still applies for this session. */ }
-    setDark(next);
+    // The logo's paper plane glides across the screen and the new theme follows in its wake.
+    flyThemeSwitch(e.currentTarget, () => flushSync(apply));
+    if (next) kitSay("sleep", 3200); else kitSay("wave", 3200);
   }
   return <aside className="app-sidebar no-print" aria-label="Main navigation">
     <Link href="/" className="brand" aria-label="FounderPilot AI, home">

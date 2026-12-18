@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { deleteProject } from "@/lib/projectActions";
 import { showToast } from "@/lib/toast";
+import { kitSay } from "@/lib/kit";
 import { projectTitle } from "@/lib/format";
 import type { Project } from "@/types";
 
@@ -25,6 +26,7 @@ export default function HoldDelete({ project, className, size = 16, disabled, di
     try {
       await deleteProject(project);
       showToast(`Deleted "${title}"`);
+      kitSay("sad");
       onDeleted?.();
     } catch (e) {
       showToast(`Could not delete it. ${(e as Error).message}`, "error");

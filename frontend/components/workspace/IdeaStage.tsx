@@ -92,7 +92,7 @@ export default function IdeaStage({ projectId, ideas, editable, selected, focus,
       </Panel>
       <Panel icon={ListChecks} title={editable ? "Your Shortlist" : "Shortlisted Ideas"} note={editable ? `${shortlist.length} of 3 spots used` : undefined}>
         {shortlist.length ? <ol className="check-list">{shortlist.map((s, i) => <li key={s.id}>
-          <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-indigo-50 text-xs font-semibold text-accent">{i + 1}</span>
+          <span className="shortlist-num">{i + 1}</span>
           <button type="button" className="text-left hover:underline" onClick={() => setFocus(s.id)}>{s.title}
             {batches.length > 1 && <span className="ml-1.5 text-xs text-slate-500">Set {s.batch ?? 1}</span>}</button></li>)}</ol> :
           <p className="empty-note">Tick the box on an idea to add it.</p>}

@@ -5,7 +5,7 @@ import { BarChart3 } from "lucide-react";
 import type { ValidationView } from "@/types";
 import { Badge, Card, SectionTitle, SourceLink } from "./ui";
 
-const palette = ["#3b5bdb", "#12a07a", "#d08a1e"];
+const palette = ["#2f95dd", "#e8606f", "#c98a16"];
 
 export default function CriteriaChart({ view }: { view: ValidationView }) {
   const [filter, setFilter] = useState("all");

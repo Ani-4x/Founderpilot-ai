@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { api } from "@/lib/api";
 import { Button, ErrorBox } from "@/components/ui";
+import { kitSay } from "@/lib/kit";
 
 function composeContext(audience: string, context: string) {
   return [audience && `Target audience: ${audience}`, context].filter(Boolean).join("\n\n");
@@ -68,7 +69,10 @@ export default function NewProject() {
         setSaved(true);
       }
     } catch { /* A draft is optional. */ }
-    const subscription = watch(values => {
+    let last = 0;
+    const subscription = watch((values, { type }) => {
+      // Kit listens while you type (it peeks out of its den), at most every 700 ms.
+      if (type === "change" && Date.now() - last > 700) { last = Date.now(); kitSay("think", 1500); }
       try { localStorage.setItem(key, JSON.stringify(values)); setSaved(true); } catch { setSaved(false); }
     });
     return () => subscription.unsubscribe();
@@ -77,17 +81,19 @@ export default function NewProject() {
   const current = steps[step];
 
   async function continueStep() {
-    if (await trigger(fields[step], { shouldFocus: true })) setStep(step + 1);
+    if (await trigger(fields[step], { shouldFocus: true })) { setStep(step + 1); kitSay("happy"); }
+    else kitSay("oops");
   }
   async function submit({ audience, extra_context, ...brief }: Values, launch: boolean) {
     setErr(null);
+    kitSay("celebrate", 10_000);
     try {
       const project = await api.create({ ...brief, currency: brief.currency.toUpperCase(), extra_context: composeContext(audience, extra_context) });
       setCreatedId(project.id);
       try { localStorage.removeItem(key); } catch { /* Project is already persisted. */ }
       if (launch) await api.start(project.id);
       router.push(`/projects/${project.id}`);
-    } catch (error) { setErr((error as Error).message); }
+    } catch (error) { setErr((error as Error).message); kitSay("oops"); }
   }
   function input(name: keyof Values, options: { rows?: number; placeholder?: string; maxLength?: number; numeric?: boolean; hint?: string } = {}) {
     const props = { className: "field", placeholder: options.placeholder, maxLength: options.maxLength, "aria-invalid": !!errors[name],
@@ -141,7 +147,7 @@ export default function NewProject() {
       </div>
       {step === 0 && <div className="brief-examples"><h2>Start with an example</h2>
         {examples.map(example => <button type="button" key={example.label} aria-pressed={values.problem_statement === example.problem}
-          onClick={() => { setValue("problem_statement", example.problem, { shouldValidate: true }); setValue("audience", example.audience); }}>
+          onClick={() => { setValue("problem_statement", example.problem, { shouldValidate: true }); setValue("audience", example.audience); kitSay("happy"); }}>
           <Lightbulb size={16} /><span><strong>{example.label}</strong><small>{example.audience}</small></span><ArrowRight size={15} />
         </button>)}
       </div>}
@@ -151,3 +157,4 @@ export default function NewProject() {
     </aside>
   </div>;
 }
+

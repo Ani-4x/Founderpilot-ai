@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Flag, SlidersHorizontal, Swords, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
+import { kitSay } from "@/lib/kit";
 import type { Idea, Research, ValidationView } from "@/types";
 import { Badge, Button, Card, ErrorBox, H, List, SectionNav, SectionTitle, SourceLink, Spinner } from "./ui";
 import CriteriaChart from "./CriteriaChart";
@@ -40,7 +41,7 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
 
   async function rescore() {
     setErr(null); setScoring(true);
-    try { setCustom(await api.rescore(projectId, weights)); } catch (e) { setErr((e as Error).message); } finally { setScoring(false); }
+    try { setCustom(await api.rescore(projectId, weights)); kitSay("happy"); } catch (e) { setErr((e as Error).message); } finally { setScoring(false); }
   }
 
   if (!original) return err ? <><ErrorBox message={err} /><Button variant="secondary" onClick={() => { setErr(null); setAttempt(attempt + 1); }}>Retry loading validation</Button></> : <Spinner label="Loading validation" />;
@@ -82,7 +83,7 @@ export default function ValidationPanel({ projectId, ideas, research, canDecide,
       {tab === "Evaluation" && <>
         <Card><SectionTitle icon={SlidersHorizontal} title="What matters most to you?">Move the sliders to change how much each score counts.</SectionTitle><ErrorBox message={err} />
           <div className="grid gap-4 md:grid-cols-2">{Object.entries(original.criteria_labels).map(([k, label]) => <label key={k} className="text-sm"><span className="flex justify-between gap-2">{label}<b className="text-accent">{weights[k]}</b></span>
-            <input type="range" min={0} max={5} step={0.5} value={weights[k]} disabled={scoring} onChange={e => setWeights({ ...weights, [k]: Number(e.target.value) })} className="mt-2 w-full" /></label>)}</div>
+            <input type="range" min={0} max={5} step={0.5} value={weights[k]} disabled={scoring} onChange={e => { setWeights({ ...weights, [k]: Number(e.target.value) }); kitSay("think", 2200); }} className="mt-2 w-full" /></label>)}</div>
           <div className="mt-4 flex flex-wrap gap-3"><Button disabled={!dirty || !hasWeight} loading={scoring} onClick={rescore}>Apply weights</Button><Button variant="secondary" disabled={scoring} onClick={() => { setWeights(original.weights); setCustom(null); setErr(null); }}>Reset to defaults</Button></div>
           {!hasWeight && <p className="mt-3 text-sm text-slate-500">Give at least one criterion a weight above zero.</p>}
           {custom && <div className="mt-4 space-y-2" role="status"><H>Your adjusted ranking</H>{custom.ranking.map(row => <div key={row.idea_id}><p className="text-sm">{row.title}</p><ScoreCard score={row.weighted_score} label={row.title} /></div>)}</div>}

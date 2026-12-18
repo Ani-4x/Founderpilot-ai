@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-export default function Reveal({ className, children }: { className: string; children: ReactNode }) {
+export default function Reveal({ className, children, flight }: { className: string; children: ReactNode; flight?: boolean }) {
   const target = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = target.current;
@@ -15,5 +15,5 @@ export default function Reveal({ className, children }: { className: string; chi
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  return <section ref={target} className={className}>{children}</section>;
+  return <section ref={target} className={className} data-flight={flight || undefined}>{children}</section>;
 }
